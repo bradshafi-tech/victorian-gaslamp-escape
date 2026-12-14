@@ -63,11 +63,11 @@ class Soundscape {
   setVolume(v: number) {
     this.volume = Math.max(0, Math.min(1, v));
     if (this.master && !this.muted) this.master.gain.value = this.volume;
-    if (this.bgm) this.bgm.volume = this.volume * 0.7;
-    if (this.scareAudio) this.scareAudio.volume = Math.min(1, this.volume * 1.15);
+    if (this.bgm && !this.scareAudio) this.bgm.volume = this.volume * 0.7;
+    if (this.scareAudio) this.scareAudio.volume = 1;
   }
 
-  /** Sampled scream for jumpscares (female or male aargh). */
+  /** Sampled scream for jumpscares — ducked BGM, max volume, layered hit. */
   playJumpscare(voice: "female" | "male" = "female") {
     if (this.muted) return;
     this.unlock();
@@ -78,13 +78,40 @@ class Soundscape {
         this.scareAudio.pause();
         this.scareAudio = null;
       }
-      const audio = new Audio(src);
-      audio.volume = Math.min(1, this.volume * 1.15);
-      audio.muted = this.muted;
-      this.scareAudio = audio;
-      void audio.play().catch(() => {
-        /* autoplay / decode failures are non-fatal */
-      });
+      // Duck ambience so the scream punches through
+      if (this.bgm) this.bgm.volume = Math.max(0.04, this.volume * 0.12);
+
+      const primary = new Audio(src);
+      primary.volume = 1;
+      primary.muted = false;
+      this.scareAudio = primary;
+
+      // Second layer slightly delayed + pitch-shifted feel via clone
+      const double = new Audio(src);
+      double.volume = 0.92;
+      double.playbackRate = voice === "male" ? 0.92 : 1.06;
+
+      void primary.play().catch(() => undefined);
+      window.setTimeout(() => {
+        void double.play().catch(() => undefined);
+      }, 28);
+
+      // Sub hit / stinger under the scream
+      try {
+        const ctx = this.ensureCtx();
+        const now = ctx.currentTime;
+        this.noiseBurst(ctx, now, 0.18, 0.22, 900);
+        this.blip(ctx, now, 55, 0.28, "sawtooth", 0.22);
+        this.blip(ctx, now + 0.04, 38, 0.35, "sine", 0.18);
+      } catch {
+        /* ignore */
+      }
+
+      const restore = () => {
+        if (this.bgm && !this.muted) this.bgm.volume = this.volume * 0.7;
+      };
+      primary.addEventListener("ended", restore, { once: true });
+      window.setTimeout(restore, 3200);
     } catch {
       /* ignore */
     }

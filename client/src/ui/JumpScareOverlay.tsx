@@ -8,7 +8,7 @@ export function JumpScareOverlay() {
 
   useEffect(() => {
     if (!scare) return;
-    const t = window.setTimeout(() => dismissJumpscare(), 2100);
+    const t = window.setTimeout(() => dismissJumpscare(), 3200);
     return () => window.clearTimeout(t);
   }, [scare, dismissJumpscare]);
 
@@ -24,8 +24,11 @@ export function JumpScareOverlay() {
         if (e.key === "Escape" || e.key === "Enter" || e.key === " ") dismissJumpscare();
       }}
     >
+      <div className="jumpscare-flash jumpscare-flash-white" aria-hidden />
+      <div className="jumpscare-flash jumpscare-flash-red" aria-hidden />
       <img className="jumpscare-img" src={scare.image} alt="" draggable={false} />
       <div className="jumpscare-vignette" aria-hidden />
+      <div className="jumpscare-grain" aria-hidden />
     </div>
   );
 }
