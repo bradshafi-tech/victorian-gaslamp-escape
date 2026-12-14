@@ -696,7 +696,7 @@ function InstancedFloor({
   const exterior = !!layout.mood?.exterior;
   const tex = useMemo(() => {
     // Higher res outdoor atlas so grass/dirt reads less blocky
-    const scale = exterior ? 8 : 1;
+    const scale = 32;
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, w * scale);
     canvas.height = Math.max(1, d * scale);
@@ -721,19 +721,32 @@ function InstancedFloor({
             }
           }
         } else {
+          const u=x*scale, v=z*scale;
           ctx.fillStyle = mat.color;
-          ctx.fillRect(x, z, 1, 1);
+          ctx.fillRect(u,v,scale,scale);
+          ctx.fillStyle="rgba(0,0,0,.31)";
+          ctx.fillRect(u,v,scale,1);
+          ctx.fillRect(u,v,1,scale);
+          ctx.fillStyle="rgba(255,216,158,.12)";
+          ctx.fillRect(u+1,v+1,scale-2,1);
+          for(let i=0;i<18;i++) {
+            const h = Math.imul((x*131+z*197+i*31+1), 2654435761) >>> 0;
+            ctx.fillStyle=i%2 ? "rgba(255,220,163,.045)" : "rgba(23,9,4,.09)";
+            ctx.fillRect(u+2+h%18,v+2+(h>>>8)%28,2+(h>>>16)%10,1);
+          }
         }
       }
     }
     const t = new THREE.CanvasTexture(canvas);
     t.colorSpace = THREE.SRGBColorSpace;
-    t.magFilter = exterior ? THREE.LinearFilter : THREE.NearestFilter;
-    t.minFilter = exterior ? THREE.LinearMipmapLinearFilter : THREE.NearestFilter;
-    t.generateMipmaps = exterior;
+    t.magFilter = THREE.LinearFilter;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.generateMipmaps = true;
     t.needsUpdate = true;
     return t;
   }, [w, d, mask, surfaces, floorA, floorB, exterior]);
+
+  useEffect(() => () => { tex?.dispose(); }, [tex]);
 
   // Optional Blender tile overlays for the dominant outdoor surface
   useEffect(() => {
@@ -1058,6 +1071,10 @@ function Players({
         return (
           <group key={p.id} position={[p.x + 0.5, 0, p.z + 0.5]}>
             <PlayerLanternAura boost={p.id === localId ? flareBoost : 1} />
+            {first && p.id === localId && (
+              <pointLight position={[0,1.08,0]} intensity={1.6*flareBoost}
+                distance={5} decay={2} color="#ffbd70" />
+            )}
             {(!first || p.id !== localId) && <VictorianAvatar
               appearance={p.appearance}
               facing={faceYaw}

@@ -31,6 +31,7 @@ import {
   propCenter,
   seedAmbientLights,
 } from "../game/lantern";
+import { worldOverrideUrl } from "../config/worldAssets";
 import { preloadRoomModels, yieldToPaint } from "../game/preloadRoom";
 import {
   type AccountPublic,
@@ -578,7 +579,8 @@ export const useGame = create<GameStore>((set, get) => ({
       set({ loadingMessage: "Furnishing the chamber…", loadingProgress: 48 });
       await yieldToPaint(1);
       await preloadRoomModels(
-        state.layout.props.map((p) => p.modelUrl),
+        state.layout.props.map((p) => p.kind === "chest" ? "/models/world/ward.glb" :
+          worldOverrideUrl(p.assetRole || p.kind) ?? p.modelUrl),
         {
           concurrency: 8,
           limit: 56,
@@ -639,7 +641,8 @@ export const useGame = create<GameStore>((set, get) => ({
       }
       set({ loadingMessage: "Warming every mechanism…", loadingProgress: 55 });
       await preloadRoomModels(
-        state.layout.props.map((p) => p.modelUrl),
+        state.layout.props.map((p) => p.kind === "chest" ? "/models/world/ward.glb" :
+          worldOverrideUrl(p.assetRole || p.kind) ?? p.modelUrl),
         { concurrency: 8, limit: 48 }
       );
       set({
@@ -1154,7 +1157,9 @@ export const useGame = create<GameStore>((set, get) => ({
       }
     }
 
-    const next = structuredClone(state);
+    // Movement only changes one player. Preserve layout identity so walking
+    // doesn't rebuild the floor atlas or restart its texture fetch each frame.
+    const next = { ...state, players: { ...state.players } };
     const moving = nextPath.length > 0;
     next.players[localPlayerId] = { ...me, x, z, facing, yaw, moving };
     const arrived = nextPath.length === 0;
