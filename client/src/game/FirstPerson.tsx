@@ -54,11 +54,11 @@ export function Sight() {
   return <>{touch && <TouchPad />}<div style={{position:"absolute", top:"50%", left:"50%", pointerEvents:"none",
     color:"#ffe3a4", textShadow:"0 1px 4px black", textAlign:"center", transform:"translate(-50%,-50%)"}}>
     <span style={{fontSize:22}}>⊙</span>
-    <div style={{position:"absolute", top:35, left:"50%", transform:"translateX(-50%)",
+    {(prompt || (!locked && !touch)) && <div style={{position:"absolute", top:48, left:"50%", transform:"translateX(-50%)",
       background:"#170e0bc9", width:"max-content", maxWidth:"60vw", padding:"4px 10px", borderRadius:5}}>
       {touch ? (prompt.replace(/^E · /,"Tap · ") || "Drag to look · tap to inspect") :
         prompt || (locked ? "WASD · Esc for cursor" : "Click to look · WASD · arrows to turn · E to inspect")}
-    </div>
+    </div>}
   </div></>;
 }
 
@@ -223,6 +223,13 @@ export function FirstPerson() {
     const l = g.state.layout;
     const grid = buildBlockedGrid(l.width,l.depth,l.props,{walkMask:l.walkMask});
     if (hasLineOfSight(grid,from,to)) g.clickTile(to.x,to.z);
+    else if (to.x!==from.x && to.z!==from.z) {
+      // Slide along a free face when the nearest diagonal hits a corner.
+      const steps=[{x:to.x,z:from.z},{x:from.x,z:to.z}];
+      if(Math.abs(Math.cos(Math.atan2(r,f)-heading))>Math.abs(Math.sin(Math.atan2(r,f)-heading))) steps.reverse();
+      const step=steps.find(t=>hasLineOfSight(grid,from,t));
+      if(step)g.clickTile(step.x,step.z);
+    }
   });
   return null;
 }

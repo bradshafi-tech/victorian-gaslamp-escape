@@ -135,6 +135,14 @@ try{
   });
   await ready();
   await capture("forest");
+  await page.keyboard.press("v");
+  await page.waitForFunction(()=>view.camera?.isPerspectiveCamera);
+  await capture("woodland");
+  for(const theme of ["library_vault","dungeon_crypt","apothecary"]){
+    await page.evaluate(theme=>game.getState().startSolo(theme,31),theme);
+    await ready();
+    await capture(theme);
+  }
   assert.deepEqual(errors,[]);
 } finally {
   await browser.close();

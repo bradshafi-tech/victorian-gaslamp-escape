@@ -1,3 +1,4 @@
+import { damask, panels, groundTile, masonry } from "./finishes";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
@@ -36,7 +37,7 @@ export function RoomScene() {
   const voidColor = bright
     ? "#1a1410"
     : exterior
-      ? state.layout.mood?.sky ?? "#05060c"
+      ? first && theme!=="dungeon_crypt" ? "#74869b" : state.layout.mood?.sky ?? "#05060c"
       : "#05060a";
   return (
     <>
@@ -49,7 +50,7 @@ export function RoomScene() {
       {bright ? (
         <fog attach="fog" args={[voidColor, 70, 120]} />
       ) : exterior ? (
-        <fogExp2 attach="fog" args={[voidColor, 0.024]} />
+        <fogExp2 attach="fog" args={[voidColor, first ? .067 : .008]} />
       ) : (
         <fog attach="fog" args={[voidColor, 48, 90]} />
       )}
@@ -69,9 +70,9 @@ export function RoomScene() {
       ) : (
         <>
           {/* Dim void — lantern + hearth do the reading light */}
-          <ambientLight intensity={0.52} color="#f2ceb6" />
+          <ambientLight intensity={0.78} color="#f2ceb6" />
           <hemisphereLight args={["#ffe4c4", "#a97a61", .82]} />
-          <directionalLight position={[-5,9,6]} color="#bdcaff" intensity={.86} />
+          <directionalLight position={[-5,9,6]} color="#bdcaff" intensity={1.22} />
         </>
       )}
       <RoomShell layout={state.layout} />
@@ -97,7 +98,7 @@ export function RoomScene() {
           depth={state.layout.depth}
         />
       ) : (
-        <SnowOutside width={state.layout.width} depth={state.layout.depth} />
+        !first && <SnowOutside width={state.layout.width} depth={state.layout.depth} />
       )}
     </>
   );
@@ -168,7 +169,7 @@ function MoonlitExterior({
           Bazaar uses a warm saffron “moon” so the street reads lantern-lit. */}
       <directionalLight
         position={crypt ? [4, 14, -6] : bazaar ? [6, 18, 4] : [-8, 22, 10]}
-        intensity={crypt ? 1.1 : bazaar ? 1.9 : 1.7}
+        intensity={crypt ? 1.45 : bazaar ? 2.6 : 3.6}
         color={moon}
         castShadow={false}
       />
@@ -393,418 +394,155 @@ function DriftingMotes({
   );
 }
 
-function surfaceColor(
-  surface: string | undefined,
-  x: number,
-  z: number,
-  floorA: string,
-  floorB: string
-): { color: string; roughness: number; metalness: number; opacity?: number } {
-  switch (surface) {
-    case "grass":
-      return {
-        color: (x + z) % 2 === 0 ? "#2f4a2a" : "#274022",
-        roughness: 0.92,
-        metalness: 0,
-      };
-    case "path":
-      return {
-        color: (x + z) % 2 === 0 ? "#6a5a48" : "#5a4a3a",
-        roughness: 0.85,
-        metalness: 0.02,
-      };
-    case "dirt":
-      return {
-        color: (x + z) % 2 === 0 ? "#3a3228" : "#2e2820",
-        roughness: 0.9,
-        metalness: 0,
-      };
-    case "stone":
-      return {
-        color: (x + z) % 2 === 0 ? "#3a383c" : "#2a282c",
-        roughness: 0.78,
-        metalness: 0.06,
-      };
-    case "water":
-      return { color: "#1a3a4a", roughness: 0.15, metalness: 0.35, opacity: 0.92 };
-    default:
-      return {
-        color: (x + z) % 2 === 0 ? floorA : floorB,
-        roughness: 0.62,
-        metalness: 0.08,
-      };
-  }
-}
+type Layout = RoomRuntimeState["layout"];
+type Edge = THREE.Matrix4;
 
-/** One instance per exposed tile edge, including the sides of internal archways. */
-function EnclosedRoom({ layout, paper, trim }: {
-  layout: RoomRuntimeState["layout"]; paper: THREE.Texture; trim: string;
-}) {
-  const { width, depth, seed } = layout;
-  const edges = useMemo(() => {
-    const list: THREE.Matrix4[] = [];
-    const floor = (x: number, z: number) => x >= 0 && z >= 0 && x < width && z < depth &&
-      (!layout.walkMask || !!layout.walkMask[z]?.[x]);
-    for (let z=0; z<depth; z++) for (let x=0; x<width; x++) {
-      if (!floor(x,z)) continue;
-      for (let i=0; i<4; i++) {
-        const a = i*Math.PI/2, dx = Math.round(Math.sin(a)), dz = Math.round(Math.cos(a));
-        if (floor(x+dx,z+dz)) continue;
-        list.push(new THREE.Matrix4().makeRotationY(a).setPosition(x+.5+dx*.5,0,z+.5+dz*.5));
+function RoomShell({layout}:{layout:Layout}) {
+  const first=useView(s=>s.first);
+  const corner=useGame(s=>s.cameraCorner);
+  const {width:w,depth:d,theme,mood,walkMask:mask,surfaces}=layout;
+  const outside=!!mood.exterior && theme!=="dungeon_crypt";
+  const stone=!!mood.exterior;
+  const paper=useMemo(()=>damask(mood.wallpaperColor??"#712333"),[mood.wallpaperColor]);
+  const wood=useMemo(panels,[]);
+  const brick=useMemo(masonry,[]);
+  useEffect(()=>()=>{paper.dispose();},[paper]);
+  useEffect(()=>()=>{wood.dispose();brick.dispose();},[wood,brick]);
+  const {walls,cut,posts,bars,lights,windows}=useMemo(()=>{
+    const walls:Edge[]=[],cut:Edge[]=[],posts:Edge[]=[],bars:Edge[]=[],lights:Edge[]=[],windows:Edge[]=[];
+    const angle=corner*Math.PI/2+Math.PI/4;
+    const floor=(x:number,z:number)=>x>=0&&x<w&&z>=0&&z<d&&(!mask||mask[z]?.[x]);
+    for(let z=0;z<d;z++)for(let x=0;x<w;x++){
+      if(!floor(x,z))continue;
+      for(let i=0;i<4;i++){
+        const a=i*Math.PI/2, dx=Math.round(Math.sin(a)), dz=Math.round(Math.cos(a));
+        if(floor(x+dx,z+dz))continue;
+        const m=new THREE.Matrix4().makeRotationY(a).setPosition(x+.5+dx*.5,0,z+.5+dz*.5);
+        if(!first && dx*Math.sin(angle)+dz*Math.cos(angle)>0){cut.push(m);continue;}
+        walls.push(m);
+        const along=dx?z:x;
+        if(outside){
+          for(let k=0;k<6;k++) bars.push(m.clone().multiply(new THREE.Matrix4().makeTranslation(k/6-.5,0,0)));
+          if(along%3===0)posts.push(m);
+        }
+        if(along%5===2)lights.push(m.clone().multiply(new THREE.Matrix4().makeTranslation(0,0,-.13)));
+        else if(!stone && along%5===0)windows.push(m.clone().multiply(new THREE.Matrix4().makeTranslation(0,0,-.052)));
       }
     }
-    return list;
-  }, [width,depth,seed,layout.shape,layout.testKitchen]);
-  return <group userData={{barrier:true}}>
-    <mesh position={[width/2,3.24,depth/2]}>
-      <boxGeometry args={[width,.08,depth]} /><meshStandardMaterial color="#574133" />
-    </mesh>
-    <WallBand edges={edges} y={2} h={2.4} depth={.05} color="#fff1df" map={paper} />
-    <WallBand edges={edges} y={.4} h={.8} depth={.09} color={trim} />
-    <WallBand edges={edges} y={.82} h={.065} depth={.14} color="#8a5833" />
-    <WallBand edges={edges} y={.08} h={.14} depth={.13} color="#281710" />
-    <WallBand edges={edges} y={3.1} h={.17} depth={.18} color={trim} />
-    <WallBand edges={edges} y={3} h={.028} depth={.15} color="#b88b51" />
-  </group>;
+    return {walls,cut,posts,bars,lights,windows};
+  },[w,d,mask,corner,first,stone,outside]);
+  return <>
+    <InstancedFloor layout={layout} mask={mask} surfaces={surfaces} />
+    <group userData={{barrier:true}}>
+      <Band edges={cut} y={.11} h={.22} depth={.12} color="#563624" />
+      {first && !outside && <mesh position={[w/2,3.26,d/2]}>
+        <boxGeometry args={[w,.12,d]}/><meshStandardMaterial color="#947356"/>
+      </mesh>}
+      {outside ? <>
+        <Band edges={walls} y={.53} h={1.06} depth={.18} map={brick}/>
+        <Band edges={walls} y={1.09} h={.1} depth={.24} color="#b4a186"/>
+        <Band edges={bars} y={1.69} h={1.14} depth={.028} span={.028} color="#1c272b"/>
+        <Band edges={bars} y={2.24} h={.07} depth={.055} span={.055} color="#b48b46"/>
+        <Band edges={walls} y={2.09} h={.046} depth={.048} color="#28323a"/>
+        <Band edges={walls} y={1.29} h={.046} depth={.048} color="#28323a"/>
+        <Band edges={posts} y={1.16} h={2.32} depth={.28} span={.28} map={brick}/>
+        <Band edges={posts} y={2.34} h={.11} depth={.35} span={.35} color="#bca681"/>
+        {first && <DistantGrove w={w} d={d}/>}
+      </> : <>
+        <Band edges={walls} y={2} h={2.4} depth={.08} map={stone?brick:paper}/>
+        <Band edges={walls} y={.41} h={.82} depth={.14} map={stone?brick:wood}/>
+        <Band edges={walls} y={.84} h={.085} depth={.2} color="#673820"/>
+        <Band edges={walls} y={.892} h={.021} depth={.21} color="#e3b668"/>
+        <Band edges={walls} y={.064} h={.128} depth={.2} color="#422115"/>
+        <Band edges={walls} y={3.11} h={.19} depth={.23} color="#724029"/>
+        <Band edges={walls} y={2.995} h={.039} depth={.25} color="#d7a15a"/>
+        <Band edges={walls} y={2.87} h={.036} depth={.13} color="#af824c"/>
+        <Band edges={windows} y={1.94} h={1.75} span={.88} depth={.048} color="#41231a"/>
+        <Band edges={windows} y={1.94} h={1.58} span={.74} depth={.061} color="#6b95aa" glow="#40586f"/>
+        <Band edges={windows} y={1.94} h={1.61} span={.042} depth={.084} color="#3b261d"/>
+        {[1.55,1.95,2.35].map(y=><Band key={y} edges={windows} y={y} h={.034} span={.79} depth={.08} color="#452b1b"/>)}
+        <Band edges={windows} y={1.09} h={.068} span={.96} depth={.22} color="#865937"/>
+      </>}
+      <Band edges={lights} y={2.05} h={.59} depth={.18} span={.07} color="#553522"/>
+      <Band edges={lights} y={2.05} h={.29} depth={.21} span={.155} color="#ffe2a6" glow="#ffbd63"/>
+      {[1.88,2.22].map(y=><Band key={y} edges={lights} y={y} h={.06} depth={.25} span={.225} color="#946135"/>)}
+      {lights.filter((_,i)=>i%Math.max(1,Math.ceil(lights.length/4))===0).map((m,i)=>
+        <group key={i} matrix={m} matrixAutoUpdate={false}>
+          <pointLight position={[0,2,-.36]} intensity={3.7} distance={4.6} color="#ffb459"/>
+        </group>)}
+    </group>
+  </>;
 }
 
-function WallBand({ edges, y, h, depth, color, map }: {
-  edges: THREE.Matrix4[]; y: number; h: number; depth: number; color: string; map?: THREE.Texture;
+function Band({ edges, y, h, depth, color="#ffffff", span=1.001, map, glow="#000" }: {
+  edges: Edge[]; y: number; h: number; depth: number; color?: string; map?: THREE.Texture; span?:number; glow?:string;
 }) {
-  const ref = useRef<THREE.InstancedMesh>(null);
-  useEffect(() => {
-    const mesh = ref.current!;
-    edges.forEach((m,i) => mesh.setMatrixAt(i,m));
-    mesh.instanceMatrix.needsUpdate = true;
+  const ref=useRef<THREE.InstancedMesh>(null);
+  useEffect(()=>{
+    const mesh=ref.current;
+    if(!mesh)return;
+    edges.forEach((m,i)=>mesh.setMatrixAt(i,m));
+    mesh.instanceMatrix.needsUpdate=true;
     mesh.computeBoundingSphere();
-  }, [edges]);
+  },[edges]);
+  if(!edges.length)return null;
   return <instancedMesh ref={ref} args={[undefined,undefined,edges.length]} position-y={y} receiveShadow>
-    <boxGeometry args={[1.001,h,depth]} />
-    <meshStandardMaterial color={color} map={map} roughness={.72} />
+    <boxGeometry args={[span,h,depth]}/>
+    <meshStandardMaterial map={map} color={color} emissive={glow} roughness={.72}/>
   </instancedMesh>;
 }
 
-function RoomShell({ layout }: { layout: RoomRuntimeState["layout"] }) {
-  const first = useView(s => s.first);
-  const w = layout.width * TILE;
-  const d = layout.depth * TILE;
-  const wallH = 3.2;
-  const wainscotH = 0.85;
-  const mask = layout.walkMask;
-  const surfaces = layout.surfaces;
-  const mood = layout.mood;
-  const exterior = !!mood?.exterior;
-  /** Image 2 palette defaults — terracotta / ebony checker + burgundy damask */
-  const paper = mood?.wallpaperColor ?? "#3b1218";
-  const trim = mood?.wallTrim ?? "#1a100c";
-  const floorA = mood?.floorA ?? "#5c2e1e";
-  const floorB = mood?.floorB ?? "#181414";
-  const damask = useMemo(() => makeDamaskTexture(paper), [paper]);
-
-  return (
-    <group>
-      <InstancedFloor
-        layout={layout}
-        floorA={floorA}
-        floorB={floorB}
-        mask={mask}
-        surfaces={surfaces}
-      />
-
-      {first && !exterior ? (
-        <EnclosedRoom layout={layout} paper={damask} trim={trim} />
-      ) : exterior ? (
-        <>
-          {/* Low perimeter hedge / stone curb instead of full indoor walls */}
-          <mesh position={[w / 2, 0.18, -0.15]} castShadow receiveShadow>
-            <boxGeometry args={[w + 0.8, 0.36, 0.28]} />
-            <meshStandardMaterial color={trim} roughness={0.8} />
-          </mesh>
-          <mesh position={[w / 2, 0.18, d + 0.15]} castShadow receiveShadow>
-            <boxGeometry args={[w + 0.8, 0.36, 0.28]} />
-            <meshStandardMaterial color={trim} roughness={0.8} />
-          </mesh>
-          <mesh position={[-0.15, 0.18, d / 2]} castShadow receiveShadow>
-            <boxGeometry args={[0.28, 0.36, d + 0.8]} />
-            <meshStandardMaterial color={trim} roughness={0.8} />
-          </mesh>
-          <mesh position={[w + 0.15, 0.18, d / 2]} castShadow receiveShadow>
-            <boxGeometry args={[0.28, 0.36, d + 0.8]} />
-            <meshStandardMaterial color={trim} roughness={0.8} />
-          </mesh>
-        </>
-      ) : (
-        <>
-          {/* Structural wall shells */}
-          <mesh position={[w / 2, wallH / 2, 0.08]} castShadow receiveShadow>
-            <boxGeometry args={[w + 0.2, wallH, 0.16]} />
-            <meshStandardMaterial color="#2a1814" />
-          </mesh>
-          <mesh position={[0.08, wallH / 2, d / 2]} castShadow receiveShadow>
-            <boxGeometry args={[0.16, wallH, d + 0.2]} />
-            <meshStandardMaterial color="#2a1814" />
-          </mesh>
-          {/* Burgundy damask wallpaper (above wainscoting) */}
-          <mesh position={[w / 2, wainscotH + (wallH - wainscotH) / 2, 0.17]}>
-            <planeGeometry args={[w * 0.98, wallH - wainscotH - 0.08]} />
-            <meshStandardMaterial map={damask} color={paper} roughness={0.82} />
-          </mesh>
-          <mesh
-            position={[0.17, wainscotH + (wallH - wainscotH) / 2, d / 2]}
-            rotation={[0, Math.PI / 2, 0]}
-          >
-            <planeGeometry args={[d * 0.98, wallH - wainscotH - 0.08]} />
-            <meshStandardMaterial map={damask} color={paper} roughness={0.82} />
-          </mesh>
-          {/* Dark carved wood wainscoting y: 0 → 0.85 */}
-          <mesh position={[w / 2, wainscotH / 2, 0.2]} castShadow>
-            <boxGeometry args={[w, wainscotH, 0.06]} />
-            <meshStandardMaterial color={trim} roughness={0.55} />
-          </mesh>
-          <mesh position={[0.2, wainscotH / 2, d / 2]} castShadow>
-            <boxGeometry args={[0.06, wainscotH, d]} />
-            <meshStandardMaterial color={trim} roughness={0.55} />
-          </mesh>
-          {/* Panel grooves on wainscoting */}
-          {[0.2, 0.45, 0.7].map((y) => (
-            <mesh key={`rail-b-${y}`} position={[w / 2, y, 0.24]}>
-              <boxGeometry args={[w * 0.98, 0.02, 0.02]} />
-              <meshStandardMaterial color="#0e0908" roughness={0.6} />
-            </mesh>
-          ))}
-          {[0.2, 0.45, 0.7].map((y) => (
-            <mesh key={`rail-s-${y}`} position={[0.24, y, d / 2]}>
-              <boxGeometry args={[0.02, 0.02, d * 0.98]} />
-              <meshStandardMaterial color="#0e0908" roughness={0.6} />
-            </mesh>
-          ))}
-          {/* Dado rail */}
-          <mesh position={[w / 2, wainscotH, 0.23]}>
-            <boxGeometry args={[w, 0.06, 0.08]} />
-            <meshStandardMaterial color="#2a1810" roughness={0.5} />
-          </mesh>
-          <mesh position={[0.23, wainscotH, d / 2]}>
-            <boxGeometry args={[0.08, 0.06, d]} />
-            <meshStandardMaterial color="#2a1810" roughness={0.5} />
-          </mesh>
-          {/* Crown trim */}
-          <mesh position={[w / 2, wallH - 0.08, 0.2]}>
-            <boxGeometry args={[w, 0.1, 0.08]} />
-            <meshStandardMaterial color={trim} />
-          </mesh>
-          <mesh position={[0.2, wallH - 0.08, d / 2]}>
-            <boxGeometry args={[0.08, 0.1, d]} />
-            <meshStandardMaterial color={trim} />
-          </mesh>
-          {/* Baseboards */}
-          <mesh position={[w / 2, 0.05, 0.22]}>
-            <boxGeometry args={[w, 0.1, 0.06]} />
-            <meshStandardMaterial color="#120c0a" />
-          </mesh>
-          <mesh position={[0.22, 0.05, d / 2]}>
-            <boxGeometry args={[0.06, 0.1, d]} />
-            <meshStandardMaterial color="#120c0a" />
-          </mesh>
-          {/* Partition wall for 2-room */}
-          {layout.shape === "partitioned" && (
-            <group>
-              <mesh position={[6, wallH / 2, d / 2]} castShadow>
-                <boxGeometry args={[0.2, wallH, d * 0.35]} />
-                <meshStandardMaterial color="#2a1814" />
-              </mesh>
-              <mesh position={[6, wallH / 2, d * 0.85]} castShadow>
-                <boxGeometry args={[0.2, wallH, d * 0.25]} />
-                <meshStandardMaterial color="#2a1814" />
-              </mesh>
-            </group>
-          )}
-        </>
-      )}
-    </group>
-  );
-}
-
-function makeDamaskTexture(base: string) {
-  const c = document.createElement("canvas");
-  c.width = 128;
-  c.height = 128;
-  const ctx = c.getContext("2d")!;
-  ctx.fillStyle = base;
-  ctx.fillRect(0, 0, 128, 128);
-  ctx.strokeStyle = "rgba(80, 30, 40, 0.45)";
-  ctx.fillStyle = "rgba(90, 35, 48, 0.28)";
-  ctx.lineWidth = 1.5;
-  for (let y = 0; y < 128; y += 32) {
-    for (let x = 0; x < 128; x += 32) {
-      const cx = x + 16;
-      const cy = y + 16;
-      ctx.beginPath();
-      ctx.moveTo(cx, cy - 10);
-      ctx.quadraticCurveTo(cx + 8, cy - 2, cx, cy + 10);
-      ctx.quadraticCurveTo(cx - 8, cy - 2, cx, cy - 10);
-      ctx.fill();
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(cx, cy, 3, 0, Math.PI * 2);
-      ctx.fill();
+function DistantGrove({w,d}:{w:number;d:number}) {
+  const ref=useRef<THREE.InstancedMesh>(null);
+  useEffect(()=>{
+    const mesh=ref.current!,o=new THREE.Object3D();
+    for(let i=0;i<180;i++){
+      const a=i*2.39996, r=1.5+((i*17)%37)*.17;
+      const height=3+(i*13%19)*.32;
+      o.position.set(w/2+Math.cos(a)*(w*.73+r),height/2-1,d/2+Math.sin(a)*(d*.73+r));
+      o.scale.set(1.2,height,1.2);o.updateMatrix();mesh.setMatrixAt(i,o.matrix);
     }
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(4, 3);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+    mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();
+  },[w,d]);
+  return <instancedMesh ref={ref} args={[undefined,undefined,180]}>
+    <coneGeometry args={[1,1,9]}/><meshStandardMaterial color="#223f3a" flatShading/>
+  </instancedMesh>;
 }
 
-/** Soft noise so outdoor floors aren't flat checkerboards until Blender PNGs load. */
-function paintOutdoorNoise(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  z: number,
-  base: string,
-  seed: number
-) {
-  ctx.fillStyle = base;
-  ctx.fillRect(x, z, 1, 1);
-  const r = parseInt(base.slice(1, 3), 16);
-  const g = parseInt(base.slice(3, 5), 16);
-  const b = parseInt(base.slice(5, 7), 16);
-  if (!Number.isFinite(r)) return;
-  const n = ((seed * 1103515245 + 12345) >>> 0) % 24;
-  const nr = Math.max(0, Math.min(255, r + (n % 7) - 3));
-  const ng = Math.max(0, Math.min(255, g + ((n >> 2) % 7) - 3));
-  const nb = Math.max(0, Math.min(255, b + ((n >> 4) % 5) - 2));
-  ctx.fillStyle = `rgb(${nr},${ng},${nb})`;
-  ctx.fillRect(x, z, 1, 1);
-}
-
-/** One textured plane for the whole floor — avoids hundreds of tile draw calls. */
-function InstancedFloor({
-  layout,
-  floorA,
-  floorB,
-  mask,
-  surfaces,
-}: {
-  layout: RoomRuntimeState["layout"];
-  floorA: string;
-  floorB: string;
-  mask: RoomRuntimeState["layout"]["walkMask"];
-  surfaces: RoomRuntimeState["layout"]["surfaces"];
+function InstancedFloor({layout,mask,surfaces}:{
+  layout:Layout;mask:Layout["walkMask"];surfaces:Layout["surfaces"];
 }) {
-  const w = layout.width;
-  const d = layout.depth;
-  const exterior = !!layout.mood?.exterior;
-  const tex = useMemo(() => {
-    // Higher res outdoor atlas so grass/dirt reads less blocky
-    const scale = 32;
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, w * scale);
-    canvas.height = Math.max(1, d * scale);
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return null;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    for (let z = 0; z < d; z++) {
-      for (let x = 0; x < w; x++) {
-        const surf = surfaces?.[z]?.[x];
-        if (surf !== "water" && mask && !mask[z]?.[x]) continue;
-        const mat = surfaceColor(surf, x, z, floorA, floorB);
-        if (exterior && scale > 1) {
-          for (let sz = 0; sz < scale; sz++) {
-            for (let sx = 0; sx < scale; sx++) {
-              paintOutdoorNoise(
-                ctx,
-                x * scale + sx,
-                z * scale + sz,
-                mat.color,
-                x * 31 + z * 17 + sx * 3 + sz * 7
-              );
-            }
-          }
-        } else {
-          const u=x*scale, v=z*scale;
-          ctx.fillStyle = mat.color;
-          ctx.fillRect(u,v,scale,scale);
-          ctx.fillStyle="rgba(0,0,0,.31)";
-          ctx.fillRect(u,v,scale,1);
-          ctx.fillRect(u,v,1,scale);
-          ctx.fillStyle="rgba(255,216,158,.12)";
-          ctx.fillRect(u+1,v+1,scale-2,1);
-          for(let i=0;i<18;i++) {
-            const h = Math.imul((x*131+z*197+i*31+1), 2654435761) >>> 0;
-            ctx.fillStyle=i%2 ? "rgba(255,220,163,.045)" : "rgba(23,9,4,.09)";
-            ctx.fillRect(u+2+h%18,v+2+(h>>>8)%28,2+(h>>>16)%10,1);
-          }
-        }
-      }
+  const w=layout.width,d=layout.depth;
+  const exterior=!!layout.mood.exterior;
+  const crypt=layout.theme==="dungeon_crypt";
+  const tex=useMemo(()=>{
+    const scale=Math.min(128,Math.floor(2048/Math.max(w,d)));
+    const canvas=document.createElement("canvas");
+    canvas.width=w*scale;canvas.height=d*scale;
+    const ctx=canvas.getContext("2d")!;
+    const tiles=new Map<string,HTMLCanvasElement>();
+    for(let z=0;z<d;z++) for(let x=0;x<w;x++){
+      const surf=surfaces?.[z]?.[x];
+      if(surf==="water" || (mask&&!mask[z]?.[x]))continue;
+      const type=!exterior?"oak":crypt||surf==="stone"?"stone":surf==="grass"?"grass":"dirt";
+      const variant=(x*17+z*7+x*z)%5;
+      const key=type+variant;
+      if(!tiles.has(key))tiles.set(key,groundTile(type,variant));
+      ctx.drawImage(tiles.get(key)!,x*scale,z*scale,scale,scale);
     }
-    const t = new THREE.CanvasTexture(canvas);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.magFilter = THREE.LinearFilter;
-    t.minFilter = THREE.LinearMipmapLinearFilter;
-    t.generateMipmaps = true;
-    t.needsUpdate = true;
+    // Contact shadows sit in the atlas and don't require shadow maps per lamp.
+    for(const p of layout.props){
+      if(p.pushable||p.clutter||p.pickupItemId||["sconce","rug","portrait","pressure_plate","interior_door"].includes(p.kind))continue;
+      ctx.save();ctx.translate((p.x+p.footprint.w/2)*scale,(p.z+p.footprint.d/2)*scale);
+      ctx.scale(scale*p.footprint.w*.76,scale*p.footprint.d*.67);
+      const g=ctx.createRadialGradient(0,0,.08,0,0,1);
+      g.addColorStop(0,"#110805cf");g.addColorStop(.6,"#11080575");g.addColorStop(1,"#11080500");
+      ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
+    }
+    const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;
     return t;
-  }, [w, d, mask, surfaces, floorA, floorB, exterior]);
-
-  useEffect(() => () => { tex?.dispose(); }, [tex]);
-
-  // Optional Blender tile overlays for the dominant outdoor surface
-  useEffect(() => {
-    if (!exterior || !tex) return;
-    const dominant = (() => {
-      const counts: Record<string, number> = {};
-      for (let z = 0; z < d; z++) {
-        for (let x = 0; x < w; x++) {
-          if (mask && !mask[z]?.[x]) continue;
-          const s = surfaces?.[z]?.[x] ?? "floor";
-          counts[s] = (counts[s] ?? 0) + 1;
-        }
-      }
-      return Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "grass";
-    })();
-    const url =
-      dominant === "dirt" || dominant === "path"
-        ? "/textures/world/dirt_path.png"
-        : dominant === "stone"
-          ? "/textures/world/stone_repeat.png"
-          : "/textures/world/grass_repeat.png";
-    const loader = new THREE.TextureLoader();
-    let cancelled = false;
-    loader.load(
-      url,
-      (tile) => {
-        if (cancelled) {
-          tile.dispose();
-          return;
-        }
-        // Stamp tile into the atlas at a soft opacity so path colours still read
-        const canvas = document.createElement("canvas");
-        canvas.width = tex.image.width;
-        canvas.height = tex.image.height;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return;
-        ctx.drawImage(tex.image as CanvasImageSource, 0, 0);
-        const pat = ctx.createPattern(tile.image as CanvasImageSource, "repeat");
-        if (pat) {
-          ctx.globalAlpha = 0.55;
-          ctx.fillStyle = pat;
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
-          ctx.globalAlpha = 1;
-        }
-        tex.image = canvas;
-        tex.needsUpdate = true;
-        tile.dispose();
-      },
-      undefined,
-      () => {
-        /* keep procedural atlas */
-      }
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [exterior, tex, w, d, mask, surfaces]);
+  },[w,d,layout.seed,layout.theme,layout.difficulty,layout.testKitchen,exterior,crypt]);
+  useEffect(()=>()=>tex.dispose(),[tex]);
 
   const waterTiles = useMemo(() => {
     const out: { x: number; z: number }[] = [];
@@ -823,7 +561,7 @@ function InstancedFloor({
     <group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[w / 2, 0, d / 2]} receiveShadow>
         <planeGeometry args={[w, d]} />
-        <meshStandardMaterial map={tex} roughness={exterior ? 0.9 : 0.72} metalness={0.04} />
+        <meshStandardMaterial map={tex} alphaTest={.1} roughness={exterior ? 0.9 : 0.72} metalness={0.04} />
       </mesh>
       {waterTiles.map(({ x, z }) => (
         <mesh

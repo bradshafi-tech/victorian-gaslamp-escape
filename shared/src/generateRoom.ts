@@ -1,3 +1,4 @@
+import { settleRoom, dressWalls } from "./settleRoom";
 import { furnishParlour } from "./parlour";
 import { mulberry32, pickSeed } from "./mulberry32";
 import { carveFloorplan, carveTestKitchenFloorplan } from "./floorplan";
@@ -1464,6 +1465,10 @@ export function generateRoom(themeOrOpts?: RoomTheme | GenerateOpts, seedArg?: n
     const bonus = furnishParlour({ props, width, depth, spawn, seed, walkMask: mask });
     if (bonus) puzzles.push(bonus);
   }
+
+  const finalPlan = { props, width, depth, spawn, walkMask: mask };
+  if (!exterior && !testKitchen) dressWalls(finalPlan);
+  spawn = settleRoom(finalPlan);
 
   // Mission keep — clue mission stays if any clue* present
   const hasClue = puzzles.some((p) => p.kind === "inspect_clue" && p.id !== "red_herring");

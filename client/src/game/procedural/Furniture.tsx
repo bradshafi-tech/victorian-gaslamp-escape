@@ -1,6 +1,6 @@
 import { brokenModels } from "../preloadRoom";
 import { useGame } from "../../state/gameStore";
-import { Component, Suspense, useRef, type ReactNode } from "react";
+import { Component, Suspense, useRef, useMemo, useEffect, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { PropDef } from "@victorian/shared";
@@ -204,9 +204,28 @@ export function ProceduralProp({
     );
   }
 
+  if (role === "streetlamp") return <group position={[px,0,pz]}>
+    <mesh position-y={.14} castShadow><cylinderGeometry args={[.105,.19,.28,12]}/><meshStandardMaterial color="#252522"/></mesh>
+    <mesh position-y={1.13} castShadow><cylinderGeometry args={[.035,.069,1.9,12]}/><meshStandardMaterial color="#344041" metalness={.36}/></mesh>
+    {[.29,.45,1.88,2.04,2.49].map((y,i)=><mesh key={y} position-y={y}>
+      <cylinderGeometry args={[i>2?.19:.08,i>2?.17:.08,.048,8]}/><meshStandardMaterial color="#a47a3e" metalness={.38}/>
+    </mesh>)}
+    <mesh position-y={2.27}><cylinderGeometry args={[.18,.13,.42,6]}/>
+      <meshStandardMaterial color={lit?"#ffe8aa":"#79634b"} emissive={lit?"#ffac3c":"#000"} emissiveIntensity={1.5}/>
+    </mesh>
+    {Array.from({length:6},(_,i)=><group key={i} rotation-y={i*Math.PI/3}>
+      <mesh position={[0,2.27,.157]} rotation-x={.12}><boxGeometry args={[.02,.46,.024]}/><meshStandardMaterial color="#272c27"/></mesh>
+    </group>)}
+    <mesh position-y={2.63}><coneGeometry args={[.235,.26,6]}/><meshStandardMaterial color="#273c39"/></mesh>
+    {lit && <pointLight position={[0,2.24,0]} intensity={5} distance={6} decay={2} color="#ffb357"/>}
+    {highlight}
+  </group>;
+
+  // Logical bounds have already been rotated by the generator.
+  const localFootprint = prop.rotY%2 ? {w:prop.footprint.d,d:prop.footprint.w} : prop.footprint;
   const mesh = (
     <>
-      <PropMesh kind={prop.kind} footprint={prop.footprint} lit={lit} />
+      <PropMesh kind={prop.kind} footprint={localFootprint} lit={lit} />
       {highlight}
     </>
   );
@@ -216,9 +235,8 @@ export function ProceduralProp({
 
   // Gaslamp house-editor props are mostly .gltf — load both formats
   // Some imported packs label mannequins as pedestals and bedside lamps as writing desks.
-  const mismatch = role !== "streetlamp" &&
-    (/dummy|lamp_table|table_lamp|present_|holiday_/i.test(asset.url ?? "") ||
-      ["rug","sconce","portrait","fireplace","chair","bookshelf","desk","lamp","settee"].includes(prop.kind));
+  const mismatch = !["tree","grass","bush","rock","chest","grave","crypt","column","fence","pumpkin","path"].includes(prop.kind)
+    && !(prop.kind==="world_pickup" && /key|scroll|book/i.test(asset.url??""));
   if (!mismatch && asset.source !== "procedural" && asset.url && !brokenModels.has(asset.url) && /\.(glb|gltf)($|\?)/i.test(asset.url)) {
     return (
       <group ref={groupRef} position={[px, 0, pz]} rotation={[0, rot, 0]}>
@@ -262,7 +280,10 @@ export function ProceduralProp({
   }
   return (
     <group ref={groupRef} position={[px, 0, pz]} rotation={[0, rot, 0]}>
-      {mesh}
+      <group position-z={prop.kind==="portrait" ? -.39 : prop.kind==="sconce" ? -.22 :
+        prop.kind==="bookshelf" || prop.kind==="cabinet" ? -.15 : 0}>
+        {mesh}
+      </group>
       {pickupMark}
     </group>
   );
@@ -292,6 +313,44 @@ function HighlightRing({ w, d }: { w: number; d: number }) {
       <meshBasicMaterial color="#c9a227" transparent opacity={0.85} />
     </mesh>
   );
+}
+
+function Bookcase({width:w}:{width:number}){
+  const texture=useMemo(()=>{
+    const c=document.createElement("canvas");c.width=512;c.height=1024;
+    const ctx=c.getContext("2d")!;
+    ctx.fillStyle="#20120c";ctx.fillRect(0,0,512,1024);
+    let n=117;
+    const r=()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296);
+    for(let row=0;row<5;row++){
+      const y=1018-row*204;
+      for(let x=6;x<485;){
+        const b=19+Math.floor(r()*27),h=115+Math.floor(r()*69);
+        const tone=["#96352c","#34594c","#7f4628","#354457","#5d2326","#ad713d"][Math.floor(r()*6)];
+        const g=ctx.createLinearGradient(x,0,x+b,0);
+        g.addColorStop(0,"#1f130d");g.addColorStop(.2,tone);g.addColorStop(.7,tone);g.addColorStop(1,"#29160f");
+        ctx.fillStyle=g;ctx.fillRect(x,y-h,b,h);
+        ctx.fillStyle="#d1a557";
+        for(const t of [8,14,47,h-16,h-10])ctx.fillRect(x+3,y-h+t,b-6,2);
+        for(let i=0;i<4;i++)ctx.fillRect(x+6,y-h+22+i*5,(b-11)*(.6+r()*.4),2);
+        x+=b+1;
+      }
+    }
+    const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;return tex;
+  },[]);
+  useEffect(()=>()=>texture.dispose(),[texture]);
+  return <group>
+    <mesh position-y={1.15} castShadow><boxGeometry args={[w,2.3,.43]}/><meshStandardMaterial color="#4a2516"/></mesh>
+    <mesh position={[0,1.16,.218]}><planeGeometry args={[w*.9,2.08]}/><meshStandardMaterial map={texture}/></mesh>
+    {Array.from({length:6},(_,i)=><mesh key={i} position={[0,.12+i*.416,.22]}>
+      <boxGeometry args={[w,.045,.105]}/><meshStandardMaterial color="#88512d"/>
+    </mesh>)}
+    {[-1,1].map(s=><mesh key={s} position={[s*w*.46,1.15,.24]}>
+      <boxGeometry args={[.067,2.22,.1]}/><meshStandardMaterial color="#794229"/>
+    </mesh>)}
+    <mesh position-y={2.3}><boxGeometry args={[w*1.04,.095,.59]}/><meshStandardMaterial color="#713c1f"/></mesh>
+    <mesh position-y={2.235}><boxGeometry args={[w,.026,.57]}/><meshStandardMaterial color={MAT.brass}/></mesh>
+  </group>;
 }
 
 function PropMesh({
@@ -431,35 +490,7 @@ function PropMesh({
     case "clock":
       return <GrandfatherClock />;
     case "bookshelf":
-      return (
-        <group>
-          <mesh position={[0, 1.15, 0]} castShadow>
-            <boxGeometry args={[w, 2.3, 0.42]} />
-            <meshStandardMaterial color={MAT.woodDark} roughness={0.55} />
-          </mesh>
-          {[0.35, 0.85, 1.35, 1.85].map((y) => (
-            <mesh key={y} position={[0, y, 0.02]}>
-              <boxGeometry args={[w * 0.92, 0.06, 0.36]} />
-              <meshStandardMaterial color={MAT.wood} />
-            </mesh>
-          ))}
-          {[
-            [-0.35, 0.55, "#6b1c1c"],
-            [-0.15, 0.6, "#1c3a6b"],
-            [0.1, 0.5, "#2a5a2a"],
-            [0.3, 0.58, "#5a3a10"],
-          ].map(([x, h, c], i) => (
-            <mesh key={i} position={[x as number, 1.1, 0.1]} castShadow>
-              <boxGeometry args={[0.14, h as number, 0.22]} />
-              <meshStandardMaterial color={c as string} roughness={0.7} />
-            </mesh>
-          ))}
-          <mesh position={[0, 2.25, 0]}>
-            <boxGeometry args={[w * 1.05, 0.08, 0.48]} />
-            <meshStandardMaterial color={MAT.brass} metalness={0.5} roughness={0.4} />
-          </mesh>
-        </group>
-      );
+      return <Bookcase width={w}/>;
     case "chest":
       return (
         <group>
