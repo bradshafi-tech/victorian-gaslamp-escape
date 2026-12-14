@@ -31,7 +31,9 @@ Overrides: `client/src/config/worldAssets.ts`
 
 ## Note on `assets/local`
 
-`client/public/assets/local/` is **gitignored** (large Questbound import cache). Live Pages already hosts what was last deployed. Put **new** Blender art in `models/world/` so GitHub + Astra can see it.
+`client/public/assets/local/` **is tracked on GitHub** (~1.5k Questbound/KayKit GLBs). Put **new** Blender overhaul art in `models/world/` / `textures/world/` and wire via `worldAssets.ts`.
+
+See also **[AGENTS.md](AGENTS.md)** for install/build/code-map for ChatGPT Work.
 
 ## Hotspots
 
