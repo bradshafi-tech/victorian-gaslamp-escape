@@ -2,14 +2,14 @@ import type { RoomMood, RoomTheme, TileSurface } from "./types";
 
 /** Gaslamp housing packs preferred per chamber theme */
 export const THEME_PACKS: Record<RoomTheme, string[]> = {
-  counting_house: ["furniture", "holiday", "blocks", "questbound", "restaurant"],
-  apothecary: ["dungeon", "dungeon_remastered", "furniture", "blocks", "questbound"],
-  library_vault: ["furniture", "dungeon", "dungeon_remastered", "holiday", "blocks", "questbound"],
-  haunted_graveyard: ["halloween", "forest", "questbound_nature", "questbound"],
+  counting_house: ["quaternius", "furniture", "holiday", "blocks", "questbound", "restaurant"],
+  apothecary: ["quaternius", "dungeon", "dungeon_remastered", "furniture", "blocks", "questbound"],
+  library_vault: ["quaternius", "furniture", "dungeon", "dungeon_remastered", "holiday", "blocks", "questbound"],
+  haunted_graveyard: ["quaternius", "halloween", "forest", "questbound_nature", "questbound"],
   misty_forest: ["forest", "questbound_nature", "halloween", "questbound"],
-  dungeon_crypt: ["dungeon", "dungeon_remastered", "halloween", "blocks", "questbound"],
+  dungeon_crypt: ["quaternius", "dungeon", "dungeon_remastered", "halloween", "blocks", "questbound"],
   /** Market crates, lamps, restaurant stalls — colonial night bazaar */
-  saffron_bazaar: ["furniture", "restaurant", "holiday", "blocks", "questbound"],
+  saffron_bazaar: ["quaternius", "furniture", "restaurant", "holiday", "blocks", "questbound"],
 };
 
 export const OUTDOOR_THEMES = new Set<RoomTheme>([

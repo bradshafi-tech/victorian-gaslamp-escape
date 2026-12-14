@@ -24,7 +24,7 @@ import {
 import { repairSoftLocks } from "./softLock";
 import { makeSeedKey } from "./seedKey";
 import { buildPuzzleGraph, propNeedsForModules } from "./puzzleGraph";
-import { pickPropUrl, PROP_URLS_BY_ROLE } from "./propCatalog.generated";
+import { pickPropUrl, PROP_URLS_BY_ROLE } from "./propCatalog";
 import {
   ambientPalette,
   defaultSurfaceForTheme,
