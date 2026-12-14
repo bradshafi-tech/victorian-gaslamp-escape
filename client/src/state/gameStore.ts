@@ -39,6 +39,15 @@ import {
   pickJumpscare,
 } from "../game/jumpscare";
 import {
+  createCharacter as createSavedCharacter,
+  deleteCharacter as deleteSavedCharacter,
+  loadActiveAppearance,
+  loadRoster,
+  selectCharacter as selectSavedCharacter,
+  upsertCharacter,
+  type SavedCharacter,
+} from "./characters";
+import {
   type AccountPublic,
   HINT_COST,
   HINT_TIME_PENALTY_MS,
@@ -129,6 +138,15 @@ type GameStore = {
   noteGoodAction: () => void;
   dismissJumpscare: () => void;
   setAppearance: (a: Partial<PlayerAppearance>) => void;
+  /** Persist current look into the local detective roster */
+  saveCharacter: () => SavedCharacter;
+  /** Start a blank detective (saved as a new slot) */
+  createCharacter: () => void;
+  /** Load a saved detective by id */
+  loadCharacter: (id: string) => void;
+  /** Remove a saved detective */
+  removeCharacter: (id: string) => void;
+  listCharacters: () => SavedCharacter[];
   register: (username: string, password: string) => Promise<void>;
   login: (username: string, password: string) => Promise<void>;
   logout: () => void;
@@ -403,14 +421,7 @@ export const useGame = create<GameStore>((set, get) => ({
   mode: "lobby",
   playMode: "solo",
   mpSubMode: "coop",
-  appearance: {
-    name: "",
-    coat: "#2c1810",
-    hat: "#111111",
-    hair: "#3a2a1a",
-    hatStyle: "none",
-    body: "male",
-  },
+  appearance: loadActiveAppearance(),
   difficulty: "apprentice",
   state: null,
   localPlayerId: "local",
@@ -481,42 +492,96 @@ export const useGame = create<GameStore>((set, get) => ({
 
   dismissJumpscare: () => set({ jumpscare: null }),
 
-  setAppearance: (a) => set((s) => ({ appearance: { ...s.appearance, ...a } })),
+  setAppearance: (a) => {
+    const appearance = { ...get().appearance, ...a };
+    set({ appearance });
+    // Autosave wardrobe edits into the active slot so reloads keep the look.
+    upsertCharacter(appearance);
+  },
+
+  saveCharacter: () => {
+    const saved = upsertCharacter(get().appearance);
+    get().showToast(`Saved detective “${saved.name || "unnamed"}”`);
+    return saved;
+  },
+
+  createCharacter: () => {
+    const { appearance } = createSavedCharacter({ name: "" });
+    set({ appearance });
+    get().showToast("New detective — set a calling card and wardrobe");
+  },
+
+  loadCharacter: (id) => {
+    const look = selectSavedCharacter(id);
+    if (!look) {
+      get().showToast("Detective not found.");
+      return;
+    }
+    set({ appearance: look });
+    get().showToast(`Loaded “${look.name || "unnamed"}”`);
+  },
+
+  removeCharacter: (id) => {
+    const appearance = deleteSavedCharacter(id);
+    set({ appearance });
+    get().showToast("Detective retired from the ledger.");
+  },
+
+  listCharacters: () => loadRoster(),
+
   setDifficulty: (d) => set({ difficulty: d }),
   setMpSubMode: (m) => set({ mpSubMode: m }),
 
   hydrateAccount: async () => {
     const me = await fetchMe();
     if (me) {
+      // Keep wardrobe from local save; only fill blank calling cards from the account.
+      const look = get().appearance;
+      const appearance = {
+        ...look,
+        name: (look.name || "").trim() || me.username.slice(0, 16),
+      };
+      upsertCharacter(appearance);
       set({
         account: me,
         authToken: getStoredToken(),
         lanternMarks: me.lanternMarks,
         superiorStreak: me.superiorStreak,
-        appearance: { ...get().appearance, name: me.username.slice(0, 16) },
+        appearance,
       });
     }
   },
 
   register: async (username, password) => {
     const account = await registerAccount(username, password);
+    const appearance = {
+      ...get().appearance,
+      name: account.username.slice(0, 16),
+    };
+    upsertCharacter(appearance);
     set({
       account,
       authToken: getStoredToken(),
       lanternMarks: account.lanternMarks,
       superiorStreak: account.superiorStreak,
-      appearance: { ...get().appearance, name: account.username.slice(0, 16) },
+      appearance,
     });
   },
 
   login: async (username, password) => {
     const account = await loginAccount(username, password);
+    const look = get().appearance;
+    const appearance = {
+      ...look,
+      name: (look.name || "").trim() || account.username.slice(0, 16),
+    };
+    upsertCharacter(appearance);
     set({
       account,
       authToken: getStoredToken(),
       lanternMarks: account.lanternMarks,
       superiorStreak: account.superiorStreak,
-      appearance: { ...get().appearance, name: account.username.slice(0, 16) },
+      appearance,
     });
   },
 

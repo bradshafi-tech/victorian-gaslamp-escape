@@ -1,5 +1,5 @@
 import "./estateMenu.css";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useGame } from "../state/gameStore";
 import type { Difficulty, RoomTheme } from "@victorian/shared";
 import { makeSeedKey } from "@victorian/shared";
@@ -96,6 +96,11 @@ export function Lobby() {
   const register = useGame((s) => s.register);
   const login = useGame((s) => s.login);
   const logout = useGame((s) => s.logout);
+  const saveCharacter = useGame((s) => s.saveCharacter);
+  const createCharacter = useGame((s) => s.createCharacter);
+  const loadCharacter = useGame((s) => s.loadCharacter);
+  const removeCharacter = useGame((s) => s.removeCharacter);
+  const listCharacters = useGame((s) => s.listCharacters);
   const [code, setCode] = useState("");
   const [theme, setTheme] = useState<RoomTheme | "random">("random");
   const [hiscoresOpen, setHiscoresOpen] = useState(false);
@@ -103,6 +108,9 @@ export function Lobby() {
   const [authPass, setAuthPass] = useState("");
   const [authError, setAuthError] = useState<string | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
+  const [charNote, setCharNote] = useState<string | null>(null);
+  const [rosterTick, setRosterTick] = useState(0);
+  const savedDetectives = useMemo(() => listCharacters(), [rosterTick, listCharacters, appearance]);
 
   const roomTheme = theme === "random" ? undefined : theme;
   const activeSeedKey =
@@ -168,10 +176,9 @@ export function Lobby() {
                 maxLength={16}
                 onChange={(e) => setAppearance({ name: e.target.value.slice(0, 16) })}
                 placeholder="Enter your name..."
-                disabled={!!account}
               />
             </div>
-            
+
           <div className="wardrobe-block">
               <h3>Detective</h3>
               <div className="pill-row" role="group" aria-label="Body">
@@ -227,7 +234,61 @@ export function Lobby() {
               </div>
             </div>
 
-            
+            <div className="pair">
+              <button
+                type="button"
+                className="gold"
+                onClick={() => {
+                  const saved = saveCharacter();
+                  setCharNote(`Saved “${saved.name || "unnamed"}” to this browser`);
+                  setRosterTick((n) => n + 1);
+                }}
+              >
+                Save detective
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  createCharacter();
+                  setCharNote("New detective ready — name them and dress the wardrobe");
+                  setRosterTick((n) => n + 1);
+                }}
+              >
+                Create new
+              </button>
+            </div>
+            {charNote && <small role="status">{charNote}</small>}
+            {savedDetectives.length > 0 && (
+              <div className="wardrobe-block">
+                <h3>Saved detectives</h3>
+                <div className="atlas saved-detectives">
+                  {savedDetectives.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      aria-pressed={c.name === appearance.name && c.coat === appearance.coat && c.body === appearance.body}
+                      onClick={() => {
+                        loadCharacter(c.id);
+                        setCharNote(`Loaded “${c.name || "unnamed"}”`);
+                        setRosterTick((n) => n + 1);
+                      }}
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        if (window.confirm(`Retire “${c.name || "unnamed"}” from this browser?`)) {
+                          removeCharacter(c.id);
+                          setCharNote("Detective retired");
+                          setRosterTick((n) => n + 1);
+                        }
+                      }}
+                      title="Click to load · right-click to retire"
+                    >
+                      {c.name || "Unnamed"}
+                      <small>{c.body === "female" ? "Lady" : "Gentleman"}</small>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
         </>}
         {page==="Difficulty"&&DIFFICULTY_CARDS.map(d=><button key={d.id} aria-pressed={difficulty===d.id} onClick={()=>{setDifficulty(d.id);home()}}>{d.stars} {d.title}<small>{d.blurb}</small></button>)}
         {page==="Maps"&&<div className="atlas">{THEME_PILLS.map(t=><button key={t.id} aria-pressed={theme===t.id} onClick={()=>{setTheme(t.id);home()}}>{t.label}</button>)}</div>}
