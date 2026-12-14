@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {generateRoom,createRuntime,applyPuzzleInput,facingToward,buildBlockedGrid,
   hasLineOfSight,adjacentStandTile,findPath} from "../shared/src/index.ts";
-let rooms=0,tables=0,chests=0;
+let rooms=0,tables=0,chests=0,registers=0;
 for(const theme of ["counting_house","apothecary","library_vault","misty_forest"])
 for(const difficulty of ["apprentice","investigator","mastermind"])
 for(let seed=1;seed<=25;seed++) {
@@ -22,6 +22,14 @@ for(let seed=1;seed<=25;seed++) {
       assert(!hasLineOfSight(grid,l.spawn,seat));
     }
   }
+  if(l.props.some(p=>p.puzzleId==="ward_register")){
+    registers++;
+    const s=createRuntime(l),p=s.puzzles.ward_register;
+    assert(!applyPuzzleInput(s,p.id,{order:p.progress.order}).ok);
+    const names=p.clueText.match(/Nell|Ada|Kit|Silas/g);
+    assert(applyPuzzleInput(s,p.id,{order:[names[2],names[1],names[0],names[3]]}).ok);
+    assert(p.solved);
+  }
   const chest=l.props.find(p=>p.puzzleId==="ward_receipts");
   if(chest){
     chests++;
@@ -34,5 +42,5 @@ for(let seed=1;seed<=25;seed++) {
     assert(p.solved);
   }
 }
-console.log({rooms,tables,chests});
-assert(tables>0 && chests>0);
+console.log({rooms,tables,chests,registers});
+assert(tables>0 && chests>0 && registers>0);

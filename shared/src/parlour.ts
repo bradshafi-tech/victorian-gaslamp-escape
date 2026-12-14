@@ -64,7 +64,26 @@ export function furnishParlour(l: Plan): PuzzleState | undefined {
     const stand=adjacentStandTile(finalGrid,p,spawn);
     return !!stand && !!findPath(finalGrid,spawn,stand).length;
   });
-  if (!chest) return;
+  if (!chest) {
+    const cabinet=props.find(p=>{
+      if(p.kind!=="cabinet" || p.interactive || p.puzzleId || p.pickupItemId ||
+        p.footprint.w!==1 || p.footprint.d!==1) return false;
+      const stand=adjacentStandTile(finalGrid,p,spawn);
+      if(!stand || !findPath(finalGrid,spawn,stand).length) return false;
+      p.rotY=facingToward(p,stand);
+      return true;
+    });
+    if(!cabinet) return;
+    cabinet.interactive=true;
+    cabinet.label="The night porter’s register";
+    cabinet.puzzleId="ward_register";
+    const order=(l.seed&1) ? ["Nell","Ada","Silas","Kit"] : ["Ada","Kit","Nell","Silas"];
+    return {id:cabinet.puzzleId,kind:"book_order",label:"The infirmary rounds · Optional",
+      minPlayers:1,solved:false,solution:{order},progress:{order:[...order].reverse()},
+      clueText:"The register has four false book spines. Set them in arrival order. "+
+        order[2]+" came immediately after "+order[1]+". "+order[0]+" opened the gates. "+
+        order[3]+" was the last to arrive."};
+  }
   chest.interactive=true;
   chest.label="The lamplighter’s pay chest";
   chest.puzzleId="ward_receipts";

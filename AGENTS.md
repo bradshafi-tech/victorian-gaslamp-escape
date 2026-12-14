@@ -69,6 +69,6 @@ After exporting Blender art, uncomment overrides in `worldAssets.ts`, commit, pu
 
 ## Known limitations
 
-- First-person mode is **not** implemented yet (iso camera only).
+- First-person review mode is optional (V). See DEVELOPMENT_PROGRESS.md for checks and limitations.
 - Co-op on Pages deploy has no socket server — local `npm run dev` for Host/Join.
 - Large binaries are under GitHub’s 100MB/file limit (no LFS required as of this audit).

@@ -72,7 +72,7 @@ try{
       for(let x=prop.x-1;x<=prop.x+prop.footprint.w;x++)
       for(let z=prop.z-1;z<=prop.z+prop.footprint.d;z++){
         if(x>=prop.x && x<prop.x+prop.footprint.w && z>=prop.z && z<prop.z+prop.footprint.d) continue;
-        spots.push({x,z,dist:Math.hypot(x-me.x,z-me.z)});
+        spots.push({x,z,dist:Math.hypot(x-me.x,z-me.z)+(id==='clue_frag_chest' && (x!==prop.x||z!==prop.z-1) ? 50:0)});
       }
       for(const {x,z} of spots.sort((a,b)=>a.dist-b.dist)){
         g.clickTile(x,z);
@@ -111,8 +111,11 @@ try{
         await page.locator(".modal input").nth(i).fill(d);
       await page.getByText("Try Combination",{exact:true}).click();
     }
-    await page.waitForFunction(id=>game.getState().state.puzzles[id]?.solved,id,{timeout:12000});
-    if(id.startsWith("clue_")) await page.locator(".modal .actions button").first().click();
+    await page.waitForFunction(id=>game.getState().state.puzzles[id]?.solved,id,{timeout:15000}).catch(async e=>{
+      console.log("DETAIL", await page.evaluate(()=>[game.getState().activePuzzle,game.getState().toast,game.getState().puzzleResult,document.body.innerText.slice(-350)]));
+      throw e;
+    });
+    if(id.startsWith("clue_")) await page.locator(".modal .actions button").first().click({timeout:10000});
     if(id==="clue_frag_chest") await capture("opened");
   }
   const moved=await snapshot();

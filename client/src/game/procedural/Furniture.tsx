@@ -37,6 +37,43 @@ const MAT = {
   hearth: "#ff6b1a",
 };
 
+function RegisterCabinet({ open }: { open: boolean }) {
+  const drawer=useRef<THREE.Group>(null);
+  useFrame((_,dt)=>{
+    const g=drawer.current;
+    if(g) g.position.z=THREE.MathUtils.damp(g.position.z,open ? .29 : 0,6,dt);
+  });
+  return <group>
+    <mesh position={[0,.91,-.16]} castShadow>
+      <boxGeometry args={[.85,1.82,.26]}/><meshStandardMaterial color={MAT.woodDark}/>
+    </mesh>
+    {[.08,.61,.94,1.7,1.81].map(y=><mesh key={y} position-y={y} castShadow>
+      <boxGeometry args={[.91,.083,.59]}/><meshStandardMaterial color={MAT.wood}/>
+    </mesh>)}
+    {[-1,1].map(s=><group key={s}>
+      <mesh position={[s*.395,.9,.12]} castShadow>
+        <boxGeometry args={[.067,1.73,.3]}/><meshStandardMaterial color={MAT.wood}/>
+      </mesh>
+      <mesh position={[s*.17,.345,.17]}>
+        <boxGeometry args={[.32,.43,.13]}/><meshStandardMaterial color={MAT.woodDark}/>
+      </mesh>
+    </group>)}
+    {["#773031","#375750","#a05a2f","#303952"].map((color,i)=>
+      <group key={i} position={[(i-1.5)*.166,1.31,.135]}>
+        <mesh castShadow><boxGeometry args={[.155,.645,.27]}/><meshStandardMaterial color={color}/></mesh>
+        {[-.2,.2].map(y=><mesh key={y} position={[0,y,.138]}>
+          <boxGeometry args={[.148,.025,.012]}/><meshStandardMaterial color={MAT.brass}/>
+        </mesh>)}
+      </group>)}
+    <group ref={drawer}>
+      <mesh position={[0,.67,.08]}><boxGeometry args={[.69,.04,.35]}/><meshStandardMaterial color={MAT.woodDark}/></mesh>
+      <mesh position={[0,.696,.11]}><boxGeometry args={[.32,.012,.21]}/><meshStandardMaterial color={MAT.cream}/></mesh>
+      <mesh position={[0,.77,.247]}><boxGeometry args={[.69,.22,.04]}/><meshStandardMaterial color={MAT.wood}/></mesh>
+      <mesh position={[0,.77,.29]}><sphereGeometry args={[.048,10,8]}/><meshStandardMaterial color={MAT.brass}/></mesh>
+    </group>
+  </group>;
+}
+
 function StudyDoor({ unlocked }: { unlocked: boolean }) {
   const pivots = useRef<(THREE.Group | null)[]>([]);
   useFrame((_, dt) => {
@@ -80,7 +117,7 @@ export function ProceduralProp({
   const role = prop.assetRole || prop.kind;
   const asset = assetFromUrl(role, prop.kind === "chest" ? "/models/world/ward.glb" : prop.modelUrl);
   const candles = prop.kind === "candelabra" || prop.kind === "candle_bank";
-  const open = useGame((s) => prop.kind === "chest" && !!prop.puzzleId &&
+  const open = useGame((s) => (prop.kind === "chest" || prop.kind === "cabinet") && !!prop.puzzleId &&
     (!!s.state?.puzzles[prop.puzzleId]?.solved ||
       (s.activePuzzle?.propId === prop.id && !s.path.length &&
        s.state?.puzzles[prop.puzzleId]?.kind === "inspect_clue")));
@@ -113,6 +150,13 @@ export function ProceduralProp({
   const highlight = highlighted ? (
     <HighlightRing w={prop.footprint.w} d={prop.footprint.d} />
   ) : null;
+
+  if (prop.puzzleId === "ward_register") {
+    return <group position={[px,0,pz]} rotation={[0,rot,0]}>
+      <RegisterCabinet open={open} />
+      {highlight}
+    </group>;
+  }
 
   if (prop.kind === "interior_door") {
     return <group position={[px,0,pz]} rotation={[0,rot,0]}>
@@ -171,7 +215,11 @@ export function ProceduralProp({
     prop.kind === "world_pickup" || !!prop.pickupItemId ? <PickupBeacon /> : null;
 
   // Gaslamp house-editor props are mostly .gltf — load both formats
-  if (asset.source !== "procedural" && asset.url && !brokenModels.has(asset.url) && /\.(glb|gltf)($|\?)/i.test(asset.url)) {
+  // Some imported packs label mannequins as pedestals and bedside lamps as writing desks.
+  const mismatch = role !== "streetlamp" &&
+    (/dummy|lamp_table|table_lamp|present_|holiday_/i.test(asset.url ?? "") ||
+      ["rug","sconce","portrait","fireplace","chair","bookshelf","desk","lamp","settee"].includes(prop.kind));
+  if (!mismatch && asset.source !== "procedural" && asset.url && !brokenModels.has(asset.url) && /\.(glb|gltf)($|\?)/i.test(asset.url)) {
     return (
       <group ref={groupRef} position={[px, 0, pz]} rotation={[0, rot, 0]}>
         <GlbBoundary

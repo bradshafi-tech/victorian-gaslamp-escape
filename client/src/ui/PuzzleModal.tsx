@@ -72,7 +72,8 @@ export function PuzzleModal() {
         {puzzle.kind === "book_order" && (
           <BookOrder
             order={(puzzle.progress.order as string[]) || (puzzle.solution.order as string[]) || ["Avarice", "Charity", "Memory"]}
-            titles={(puzzle.solution.order as string[]) || ["Avarice", "Charity", "Memory"]}
+            titles={puzzle.id === "ward_register" ? ["Ada","Kit","Nell","Silas"] :
+              (puzzle.solution.order as string[]) || ["Avarice", "Charity", "Memory"]}
             onSubmit={(order) => submit({ order })}
             onClose={close}
           />
