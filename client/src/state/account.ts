@@ -190,7 +190,19 @@ function updateLocalAccount(token: string, mut: (a: LocalAccount) => void): Acco
   return publicOf(rec);
 }
 
+/** True only for validation messages from a live auth server (not Pages 404/HTML). */
+function isServerValidationError(msg: string) {
+  return /already claimed|Password needs|Username needs|at least \d|Wrong password|Unknown investigator/i.test(
+    msg
+  );
+}
+
 export async function registerAccount(username: string, password: string) {
+  // Validate locally first so Pages (no /api) still gives clear errors
+  const normalized = normalizeUser(username);
+  if (normalized.length < 3) throw new Error("Username needs at least 3 letters.");
+  if (!password || password.length < 4) throw new Error("Password needs at least 4 characters.");
+
   try {
     const { res, data, apiOk } = await authFetch("/api/auth/register", {
       method: "POST",
@@ -200,20 +212,23 @@ export async function registerAccount(username: string, password: string) {
       setStoredToken(String(data.token));
       return data.account as AccountPublic;
     }
-    // Real server validation errors (not Pages HTML fallback)
-    if (apiOk && !apiUnavailable(data) && !res.ok) {
-      throw new Error(String(data.error || "Register failed"));
+    // Live server rejected the form (duplicate user, etc.)
+    if (apiOk && res.status >= 400 && res.status < 500 && data.error && !apiUnavailable(data)) {
+      const msg = String(data.error);
+      if (isServerValidationError(msg)) throw new Error(msg);
     }
   } catch (e) {
-    if (e instanceof Error && /already claimed|Password|Username|at least|Register failed/i.test(e.message)) {
-      throw e;
-    }
-    // fetch failure / HTML SPA → browser ledger
+    if (e instanceof Error && isServerValidationError(e.message)) throw e;
+    // Network / Pages SPA / 404 JSON → browser ledger
   }
   return registerLocal(username, password);
 }
 
 export async function loginAccount(username: string, password: string) {
+  const normalized = normalizeUser(username);
+  if (normalized.length < 3) throw new Error("Username needs at least 3 letters.");
+  if (!password) throw new Error("Enter your password.");
+
   try {
     const { res, data, apiOk } = await authFetch("/api/auth/login", {
       method: "POST",
@@ -223,21 +238,8 @@ export async function loginAccount(username: string, password: string) {
       setStoredToken(String(data.token));
       return data.account as AccountPublic;
     }
-    if (apiOk && !apiUnavailable(data) && !res.ok) {
-      // Prefer local ledger when remote doesn't know the user (Pages deploy)
-      const localHit = loadLocalStore().accounts.some(
-        (a) => a.username === normalizeUser(username)
-      );
-      if (!localHit) throw new Error(String(data.error || "Login failed"));
-    }
-  } catch (e) {
-    if (
-      e instanceof Error &&
-      /Login failed|Wrong password/i.test(e.message) &&
-      !loadLocalStore().accounts.some((a) => a.username === normalizeUser(username))
-    ) {
-      throw e;
-    }
+  } catch {
+    /* fall through to local */
   }
   return loginLocal(username, password);
 }
