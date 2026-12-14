@@ -1,3 +1,4 @@
+import { furnishParlour } from "./parlour";
 import { mulberry32, pickSeed } from "./mulberry32";
 import { carveFloorplan, carveTestKitchenFloorplan } from "./floorplan";
 import {
@@ -1457,6 +1458,11 @@ export function generateRoom(themeOrOpts?: RoomTheme | GenerateOpts, seedArg?: n
       url = pickKeyMesh(p.puzzleId === "pickup_brass_handle") ?? url;
     }
     if (url) p.modelUrl = url;
+  }
+
+  if (!exterior && !testKitchen) {
+    const bonus = furnishParlour({ props, width, depth, spawn, seed, walkMask: mask });
+    if (bonus) puzzles.push(bonus);
   }
 
   // Mission keep — clue mission stays if any clue* present

@@ -108,7 +108,7 @@ export function Hud() {
     !!activePuzzle && state?.puzzles[activePuzzle.puzzleId]?.kind === "push_crate";
 
   const first = useView(s => s.first);
-  const paused = !!(activePuzzle || lobbyOpen || roomLoading || escaped || versusWinner ||
+  const paused = !!(activePuzzle || puzzleResult || lobbyOpen || roomLoading || escaped || versusWinner ||
     assetDrawer || hiscoresOpen || emotesOpen || (mobile && (missionOpen || menuOpen)));
   useEffect(() => { useAim.setState({ paused }); }, [paused]);
 

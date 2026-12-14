@@ -983,7 +983,7 @@ export const useGame = create<GameStore>((set, get) => ({
         (p) =>
           !p.solved &&
           (p.minPlayers ?? 1) < 2 &&
-          p.id !== "red_herring" &&
+          p.id !== "red_herring" && p.id !== "ward_receipts" &&
           p.kind !== "exit_door"
       );
       const frontier = unsolved.filter(

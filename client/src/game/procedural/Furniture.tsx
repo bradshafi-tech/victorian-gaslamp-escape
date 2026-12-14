@@ -82,6 +82,35 @@ export function ProceduralProp({
     <HighlightRing w={prop.footprint.w} d={prop.footprint.d} />
   ) : null;
 
+  if (prop.id.startsWith("tea_")) {
+    return <group position={[px,0,pz]} rotation={[0,rot,0]}>
+      {prop.kind === "chair" ? <PropMesh kind="chair" footprint={prop.footprint} /> :
+        <group>
+          <mesh position-y={.62} castShadow receiveShadow>
+            <cylinderGeometry args={[.47,.45,.075,24]} />
+            <meshStandardMaterial color="#693523" roughness={.38} />
+          </mesh>
+          <mesh position-y={.577}>
+            <cylinderGeometry args={[.452,.44,.018,24]} />
+            <meshStandardMaterial color={MAT.brass} metalness={.55} />
+          </mesh>
+          <mesh position-y={.32} castShadow>
+            <cylinderGeometry args={[.068,.115,.52,12]} />
+            <meshStandardMaterial color={MAT.woodDark} />
+          </mesh>
+          <mesh position-y={.055} castShadow>
+            <cylinderGeometry args={[.19,.32,.11,16]} />
+            <meshStandardMaterial color={MAT.wood} />
+          </mesh>
+          {[-1,1].map(s=><group key={s} position={[0,.665,s*.29]}>
+            <mesh><cylinderGeometry args={[.115,.09,.018,16]} /><meshStandardMaterial color={MAT.cream}/></mesh>
+            <mesh position-y={.05}><cylinderGeometry args={[.065,.043,.085,16]} /><meshStandardMaterial color="#e9d1a7"/></mesh>
+            <mesh position-y={.094}><cylinderGeometry args={[.057,.057,.004,16]} /><meshStandardMaterial color="#512619"/></mesh>
+          </group>)}
+        </group>}
+    </group>;
+  }
+
   // Pushable crates stay procedural — GLB remounts were flashing/vanishing on move
   if (prop.pushable) {
     return (
