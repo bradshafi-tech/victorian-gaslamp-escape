@@ -34,6 +34,11 @@ import {
 import { worldOverrideUrl } from "../config/worldAssets";
 import { preloadRoomModels, yieldToPaint } from "../game/preloadRoom";
 import {
+  JUMPSCARE_COOLDOWN_MS,
+  JUMPSCARE_STREAK,
+  pickJumpscare,
+} from "../game/jumpscare";
+import {
   type AccountPublic,
   HINT_COST,
   HINT_TIME_PENALTY_MS,
@@ -114,6 +119,15 @@ type GameStore = {
   hintPenaltyMs: number;
   /** Recent spoken lines for the chat log (oldest → newest) */
   chatLog: { id: string; name: string; text: string; at: number }[];
+  /** Consecutive wrong clicks / failed inputs before a jumpscare */
+  wrongStreak: number;
+  jumpscareReadyAt: number;
+  jumpscare: { image: string; at: number } | null;
+  /** Count a dead-end click / failed puzzle; fires scare at streak threshold */
+  noteWrongAction: () => void;
+  /** Successful interact / solve resets the scare streak */
+  noteGoodAction: () => void;
+  dismissJumpscare: () => void;
   setAppearance: (a: Partial<PlayerAppearance>) => void;
   register: (username: string, password: string) => Promise<void>;
   login: (username: string, password: string) => Promise<void>;
@@ -436,6 +450,36 @@ export const useGame = create<GameStore>((set, get) => ({
   hintPropId: null,
   hintPenaltyMs: 0,
   chatLog: [],
+  wrongStreak: 0,
+  jumpscareReadyAt: 0,
+  jumpscare: null,
+
+  noteWrongAction: () => {
+    const { lobbyOpen, roomLoading, jumpscare, jumpscareReadyAt, wrongStreak } = get();
+    if (lobbyOpen || roomLoading || jumpscare) return;
+    const now = Date.now();
+    if (now < jumpscareReadyAt) {
+      set({ wrongStreak: Math.min(wrongStreak + 1, JUMPSCARE_STREAK - 1) });
+      return;
+    }
+    const next = wrongStreak + 1;
+    if (next < JUMPSCARE_STREAK) {
+      set({ wrongStreak: next });
+      return;
+    }
+    const card = pickJumpscare(now);
+    soundscape.unlock();
+    soundscape.playJumpscare(card.voice);
+    set({
+      wrongStreak: 0,
+      jumpscare: { image: card.image, at: now },
+      jumpscareReadyAt: now + JUMPSCARE_COOLDOWN_MS,
+    });
+  },
+
+  noteGoodAction: () => set({ wrongStreak: 0 }),
+
+  dismissJumpscare: () => set({ jumpscare: null }),
 
   setAppearance: (a) => set((s) => ({ appearance: { ...s.appearance, ...a } })),
   setDifficulty: (d) => set({ difficulty: d }),
@@ -524,6 +568,7 @@ export const useGame = create<GameStore>((set, get) => ({
   igniteProp: (propId) => {
     set((s) => ({ litProps: { ...s.litProps, [propId]: true } }));
     soundscape.play("success");
+    get().noteGoodAction();
   },
 
   flareLantern: () => {
@@ -569,6 +614,8 @@ export const useGame = create<GameStore>((set, get) => ({
       reticle: null,
       activePuzzle: null,
       chatLog: [],
+      wrongStreak: 0,
+      jumpscare: null,
     });
     void (async () => {
       await yieldToPaint(2);
@@ -630,6 +677,8 @@ export const useGame = create<GameStore>((set, get) => ({
       loadingProgress: 10,
       lobbyOpen: false,
       state: null,
+      wrongStreak: 0,
+      jumpscare: null,
     });
     void (async () => {
       await yieldToPaint(2);
@@ -730,13 +779,22 @@ export const useGame = create<GameStore>((set, get) => ({
     if (!state) return;
     if (prop.taken) {
       get().showToast("Already taken.");
+      get().noteWrongAction();
       return;
     }
     const ignitable = isIgnitable(prop);
-    if (!prop.interactive && !ignitable) return;
+    // Decorative furniture / dead ends still count as “wrong” clicks toward the scare
+    if (!prop.interactive && !ignitable) {
+      soundscape.unlock();
+      soundscape.play("fail");
+      get().noteWrongAction();
+      get().showToast("Nothing useful here…");
+      return;
+    }
 
     if (!get().isPropIlluminated(prop)) {
       get().showToast("Too dark to inspect — walk closer with your lantern");
+      get().noteWrongAction();
       return;
     }
 
@@ -756,8 +814,10 @@ export const useGame = create<GameStore>((set, get) => ({
     const stand = adjacentStandTile(grid, prop, { x: Math.round(me.x), z: Math.round(me.z) });
     if (!stand) {
       get().showToast("Cannot reach.");
+      get().noteWrongAction();
       return;
     }
+    get().noteGoodAction();
     const from = { x: Math.round(me.x), z: Math.round(me.z) };
     const path = findPath(grid, from, stand);
     const activePuzzle = prop.puzzleId
@@ -840,8 +900,13 @@ export const useGame = create<GameStore>((set, get) => ({
       propId: prop.id,
     });
     const puzzle = result.state.puzzles[puzzleId];
-    if (result.ok) soundscape.play(puzzle?.solved ? "success" : "ui_click");
-    else soundscape.play("fail");
+    if (result.ok) {
+      soundscape.play(puzzle?.solved ? "success" : "ui_click");
+      get().noteGoodAction();
+    } else {
+      soundscape.play("fail");
+      get().noteWrongAction();
+    }
     set({
       state: result.state,
       toast: result.message,
@@ -888,6 +953,8 @@ export const useGame = create<GameStore>((set, get) => ({
     else if (result.ok && puzzle?.kind === "combo_safe") soundscape.play("safe_open");
     else if (result.ok && !pushPartial) soundscape.play("success");
     else if (!result.ok) soundscape.play("fail");
+    if (result.ok) get().noteGoodAction();
+    else get().noteWrongAction();
     let escapeTimeMs: number | null = get().escapeTimeMs;
     if (result.state.escaped && mode === "solo" && !get().state?.escaped) {
       const penalty = get().hintPenaltyMs;

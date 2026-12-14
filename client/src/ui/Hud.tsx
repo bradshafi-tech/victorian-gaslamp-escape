@@ -10,6 +10,7 @@ import { formatHiscoreTime } from "./hiscoresFormat";
 import { SOCIAL_EMOTES } from "../config/ualClips";
 import { SpeechOverlay } from "./SpeechOverlay";
 import { LoadingScreen } from "./LoadingScreen";
+import { JumpScareOverlay } from "./JumpScareOverlay";
 
 function useIsMobile(breakpoint = 768) {
   const [mobile, setMobile] = useState(() =>
@@ -579,6 +580,7 @@ export function Hud() {
       </div>
 
       <PuzzleModal />
+      <JumpScareOverlay />
       {assetDrawer && <AssetBrowser />}
       {toast && <div className="toast">{toast}</div>}
       {hint && (

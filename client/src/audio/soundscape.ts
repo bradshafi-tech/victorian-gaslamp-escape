@@ -18,10 +18,14 @@ const BGM_PRIMARY = "/audio/bgm/haunted_mansion_2.wav";
 const BGM_FALLBACK_OGG = "/audio/bgm/victorian_gaslamp_ambience.ogg";
 const BGM_FALLBACK_MP3 = "/audio/bgm/victorian_gaslamp_ambience.mp3";
 
+const FEMALE_SCREAMS = ["/audio/sfx/wscream_2.wav", "/audio/sfx/female_scream_1.ogg"];
+const MALE_SCREAMS = ["/audio/sfx/aargh0.ogg", "/audio/sfx/aargh3.ogg", "/audio/sfx/aargh6.ogg"];
+
 class Soundscape {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private bgm: HTMLAudioElement | null = null;
+  private scareAudio: HTMLAudioElement | null = null;
   private muted = false;
   private volume = 0.55;
   private unlocked = false;
@@ -49,6 +53,7 @@ class Soundscape {
     this.muted = m;
     if (this.master) this.master.gain.value = m ? 0 : this.volume;
     if (this.bgm) this.bgm.muted = m;
+    if (this.scareAudio) this.scareAudio.muted = m;
   }
 
   isMuted() {
@@ -59,6 +64,30 @@ class Soundscape {
     this.volume = Math.max(0, Math.min(1, v));
     if (this.master && !this.muted) this.master.gain.value = this.volume;
     if (this.bgm) this.bgm.volume = this.volume * 0.7;
+    if (this.scareAudio) this.scareAudio.volume = Math.min(1, this.volume * 1.15);
+  }
+
+  /** Sampled scream for jumpscares (female or male aargh). */
+  playJumpscare(voice: "female" | "male" = "female") {
+    if (this.muted) return;
+    this.unlock();
+    const pool = voice === "male" ? MALE_SCREAMS : FEMALE_SCREAMS;
+    const src = pool[Math.floor(Math.random() * pool.length)]!;
+    try {
+      if (this.scareAudio) {
+        this.scareAudio.pause();
+        this.scareAudio = null;
+      }
+      const audio = new Audio(src);
+      audio.volume = Math.min(1, this.volume * 1.15);
+      audio.muted = this.muted;
+      this.scareAudio = audio;
+      void audio.play().catch(() => {
+        /* autoplay / decode failures are non-fatal */
+      });
+    } catch {
+      /* ignore */
+    }
   }
 
   getVolume() {

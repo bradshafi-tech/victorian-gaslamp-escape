@@ -34,11 +34,11 @@ export function RoomScene() {
   const bright = !!state.layout.testKitchen;
   const exterior = !!state.layout.mood?.exterior;
   const theme = state.layout.theme;
-  const mist = theme==="misty_forest" ? "#1b3337" : theme==="saffron_bazaar" ? "#30202a"
-    : theme==="dungeon_crypt" ? "#171828" : exterior ? "#202940" : "#151627";
-  const voidColor = bright ? "#1a1410" : first ? mist : state.layout.mood?.sky ?? "#05060a";
-  // The cutaway camera is about 39 units from the room centre.
-  const density = first ? (exterior ? .157 : .103) : (exterior ? .013 : .009);
+  const mist = theme==="misty_forest" ? "#12282c" : theme==="saffron_bazaar" ? "#24161e"
+    : theme==="dungeon_crypt" ? "#0f1018" : exterior ? "#141c2c" : "#0c0d16";
+  const voidColor = bright ? "#1a1410" : first ? mist : state.layout.mood?.sky ?? "#03040a";
+  // Thicker exp fog — lantern / hearth pools still punch through locally.
+  const density = first ? (exterior ? .24 : .16) : (exterior ? .028 : .02);
   return (
     <>
       <RoomReadyGate />
@@ -62,10 +62,10 @@ export function RoomScene() {
         <MoonlitExterior mood={state.layout.mood} theme={theme} />
       ) : (
         <>
-          {/* Dim void — lantern + hearth do the reading light */}
-          <ambientLight intensity={.22} color="#aec1de" />
-          <hemisphereLight args={["#a0b3dc", "#67505c", .36]} />
-          <directionalLight position={[-5,9,6]} color="#bdcaff" intensity={.42} />
+          {/* Darker void — lantern + hearth carry readability */}
+          <ambientLight intensity={.11} color="#8ea3c4" />
+          <hemisphereLight args={["#7e94bc", "#4a3842", .2]} />
+          <directionalLight position={[-5,9,6]} color="#9eb0d8" intensity={.2} />
         </>
       )}
       <RoomShell layout={state.layout} />
@@ -154,22 +154,20 @@ function MoonlitExterior({
   return (
     <>
       <ambientLight
-        intensity={crypt ? .26 : bazaar ? .34 : .28}
+        intensity={crypt ? .14 : bazaar ? .2 : .15}
         color={ambient}
       />
-      <hemisphereLight args={["#c1dafa", "#695858", crypt ? .37 : bazaar ? .42 : .36]} />
-      {/* High cool moon — silhouettes props without washing the lantern pools.
-          Bazaar uses a warm saffron “moon” so the street reads lantern-lit. */}
+      <hemisphereLight args={["#a8c0e4", "#4a3838", crypt ? .2 : bazaar ? .26 : .22]} />
+      {/* Cool moon rim only — denser fog + lower fill keep lantern pools readable. */}
       <directionalLight
         position={crypt ? [4, 14, -6] : bazaar ? [6, 18, 4] : [-8, 22, 10]}
-        intensity={crypt ? .81 : bazaar ? 1.1 : 1.45}
+        intensity={crypt ? .42 : bazaar ? .62 : .72}
         color={moon}
         castShadow={false}
       />
-      {/* Soft fill opposite the moon */}
       <directionalLight
         position={[6, 8, -10]}
-        intensity={bazaar ? .31 : .21}
+        intensity={bazaar ? .16 : .1}
         color={ambient}
         castShadow={false}
       />
@@ -219,33 +217,33 @@ function ThemedAtmosphere({
   depth: number;
 }) {
   if (theme === "haunted_graveyard") {
-    return <GroundFog width={width} depth={depth} color="#657693" density={16} height={0.22} />;
+    return <GroundFog width={width} depth={depth} color="#657693" density={28} height={0.38} />;
   }
   if (theme === "misty_forest") {
     return (
       <>
-        <GroundFog width={width} depth={depth} color="#628887" density={14} height={0.32} />
-        <DriftingMotes width={width} depth={depth} color="#c8e0b8" count={36} />
+        <GroundFog width={width} depth={depth} color="#628887" density={26} height={0.48} />
+        <DriftingMotes width={width} depth={depth} color="#c8e0b8" count={48} />
       </>
     );
   }
   if (theme === "dungeon_crypt") {
     return (
       <>
-        <GroundFog width={width} depth={depth} color="#626382" density={12} height={0.18} />
-        <DriftingMotes width={width} depth={depth} color="#ffb060" count={24} yMin={0.4} yMax={2.2} />
+        <GroundFog width={width} depth={depth} color="#626382" density={22} height={0.3} />
+        <DriftingMotes width={width} depth={depth} color="#ffb060" count={28} yMin={0.4} yMax={2.2} />
       </>
     );
   }
   if (theme === "saffron_bazaar") {
     return (
       <>
-        <GroundFog width={width} depth={depth} color="#906d67" density={10} height={0.2} />
+        <GroundFog width={width} depth={depth} color="#906d67" density={20} height={0.34} />
         <DriftingMotes
           width={width}
           depth={depth}
           color="#ffc060"
-          count={42}
+          count={48}
           yMin={0.6}
           yMax={3.4}
         />
@@ -279,7 +277,7 @@ function GroundFog({
         z: Math.random() * depth,
         s: 2.8 + Math.random() * 4.2,
         phase: Math.random() * Math.PI * 2,
-        baseOp: .17 + Math.random() * .11,
+        baseOp: .28 + Math.random() * .16,
         spin: (Math.random() - 0.5) * 0.08,
       });
     }
@@ -644,6 +642,15 @@ function PropClickable({ prop }: { prop: PropDef }) {
   const ignitable = prop.kind === "sconce" || prop.kind === "candelabra" || prop.kind === "candle_bank" || prop.kind === "lamp";
   const openedDoor = prop.kind === "interior_door" && prop.blocked === false;
   const clickable = !openedDoor && (prop.interactive || ignitable);
+  // Flat clutter (rugs/plates) stays non-clickable; solid décor can register wrong clicks.
+  const missable =
+    !openedDoor &&
+    !clickable &&
+    !prop.clutter &&
+    prop.kind !== "rug" &&
+    prop.kind !== "pressure_plate" &&
+    prop.kind !== "path" &&
+    prop.kind !== "grass";
   const highlighted =
     ((active || (clickable && hoverId === prop.id)) && canSee) || (isCratePlate && pushing);
   return (
@@ -652,19 +659,25 @@ function PropClickable({ prop }: { prop: PropDef }) {
       onClick={(e) => {
         if (openedDoor || useView.getState().first) return;
         e.stopPropagation();
-        if (clickable) clickProp(prop);
+        if (clickable || missable) clickProp(prop);
       }}
       onPointerOver={(e) => {
-        if (useView.getState().first || !clickable) return;
+        if (useView.getState().first || (!clickable && !missable)) return;
         e.stopPropagation();
-        document.body.style.cursor = canSee ? "pointer" : "not-allowed";
+        document.body.style.cursor = clickable
+          ? canSee
+            ? "pointer"
+            : "not-allowed"
+          : "help";
         setHoverProp({
           id: prop.id,
-          label: canSee
-            ? prop.pushable
-              ? `${prop.label} — click to shove`
-              : prop.label
-            : "Too dark to inspect — walk closer with your lantern",
+          label: clickable
+            ? canSee
+              ? prop.pushable
+                ? `${prop.label} — click to shove`
+                : prop.label
+              : "Too dark to inspect — walk closer with your lantern"
+            : prop.label,
         });
       }}
       onPointerOut={() => {

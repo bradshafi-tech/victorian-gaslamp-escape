@@ -125,7 +125,16 @@ export function FirstPerson() {
       const p = g.state.layout.props.find(x => x.id === node!.userData.propId);
       if (!p || p.taken) continue;
       if (p.interactive || isIgnitable(p)) return p;
-      if (!p.clutter && p.blocked !== false) return;
+      // Solid décor still aimable — wrong clicks feed the jumpscare streak
+      if (
+        !p.clutter &&
+        p.kind !== "rug" &&
+        p.kind !== "pressure_plate" &&
+        p.kind !== "path" &&
+        p.kind !== "grass"
+      ) {
+        return p;
+      }
     }
   }
 
