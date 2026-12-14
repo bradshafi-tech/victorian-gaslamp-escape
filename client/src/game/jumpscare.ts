@@ -20,3 +20,12 @@ export const JUMPSCARE_CARDS: ScareCard[] = [
 export function pickJumpscare(seed = Date.now()): ScareCard {
   return JUMPSCARE_CARDS[seed % JUMPSCARE_CARDS.length]!;
 }
+
+/** Warm browser cache so the scare image is instant with the scream. */
+export function preloadJumpscareImages() {
+  for (const card of JUMPSCARE_CARDS) {
+    const img = new Image();
+    img.decoding = "async";
+    img.src = card.image;
+  }
+}

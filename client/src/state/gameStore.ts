@@ -122,7 +122,7 @@ type GameStore = {
   /** Consecutive wrong clicks / failed inputs before a jumpscare */
   wrongStreak: number;
   jumpscareReadyAt: number;
-  jumpscare: { image: string; at: number } | null;
+  jumpscare: { image: string; voice: "female" | "male"; at: number } | null;
   /** Count a dead-end click / failed puzzle; fires scare at streak threshold */
   noteWrongAction: () => void;
   /** Successful interact / solve resets the scare streak */
@@ -469,10 +469,10 @@ export const useGame = create<GameStore>((set, get) => ({
     }
     const card = pickJumpscare(now);
     soundscape.unlock();
-    soundscape.playJumpscare(card.voice);
+    // Sound starts in JumpScareOverlay on the same paint as the image (preloaded).
     set({
       wrongStreak: 0,
-      jumpscare: { image: card.image, at: now },
+      jumpscare: { image: card.image, voice: card.voice, at: now },
       jumpscareReadyAt: now + JUMPSCARE_COOLDOWN_MS,
     });
   },

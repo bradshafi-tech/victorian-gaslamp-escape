@@ -1,10 +1,17 @@
-import { useEffect } from "react";
+import { useLayoutEffect, useEffect } from "react";
+import { soundscape } from "../audio/soundscape";
 import { useGame } from "../state/gameStore";
 
 /** Full-bleed scare flash after repeated wrong clicks. */
 export function JumpScareOverlay() {
   const scare = useGame((s) => s.jumpscare);
   const dismissJumpscare = useGame((s) => s.dismissJumpscare);
+
+  // Fire scream in the same frame the image mounts (before browser paint).
+  useLayoutEffect(() => {
+    if (!scare) return;
+    soundscape.playJumpscare(scare.voice);
+  }, [scare]);
 
   useEffect(() => {
     if (!scare) return;

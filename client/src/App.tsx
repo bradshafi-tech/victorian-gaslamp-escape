@@ -3,6 +3,8 @@ import { Suspense, useEffect } from "react";
 import { RoomScene } from "./game/RoomScene";
 import { Hud } from "./ui/Hud";
 import { useGame } from "./state/gameStore";
+import { preloadJumpscareImages } from "./game/jumpscare";
+import { soundscape } from "./audio/soundscape";
 
 function MoveTicker() {
   const tickMove = useGame((s) => s.tickMove);
@@ -32,7 +34,11 @@ export default function App() {
   }, [hydrateAccount]);
 
   useEffect(() => {
-    const unlock = () => unlockAudio();
+    preloadJumpscareImages();
+    const unlock = () => {
+      unlockAudio();
+      soundscape.preloadJumpscares();
+    };
     window.addEventListener("pointerdown", unlock, { once: true });
     window.addEventListener("keydown", unlock, { once: true });
     return () => {
