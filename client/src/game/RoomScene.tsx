@@ -900,15 +900,16 @@ function PropClickable({ prop }: { prop: PropDef }) {
   const lit = litStore || (isCratePlate && pushing);
   const canSee = useGame((s) => s.isPropIlluminated(prop));
   const ignitable = prop.kind === "sconce" || prop.kind === "candelabra" || prop.kind === "candle_bank" || prop.kind === "lamp";
-  const clickable = prop.interactive || ignitable;
+  const openedDoor = prop.kind === "interior_door" && prop.blocked === false;
+  const clickable = !openedDoor && (prop.interactive || ignitable);
   const highlighted =
     ((active || (clickable && hoverId === prop.id)) && canSee) || (isCratePlate && pushing);
   return (
     <group
-      userData={{ propId: prop.id }}
+      userData={{ propId: openedDoor ? undefined : prop.id }}
       onClick={(e) => {
+        if (openedDoor || useView.getState().first) return;
         e.stopPropagation();
-        if (useView.getState().first) return;
         if (clickable) clickProp(prop);
       }}
       onPointerOver={(e) => {

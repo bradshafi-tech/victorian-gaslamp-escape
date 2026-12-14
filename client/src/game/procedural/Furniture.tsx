@@ -36,6 +36,37 @@ const MAT = {
   hearth: "#ff6b1a",
 };
 
+function StudyDoor({ unlocked }: { unlocked: boolean }) {
+  const pivots = useRef<(THREE.Group | null)[]>([]);
+  useFrame((_, dt) => {
+    pivots.current.forEach((g,i) => {
+      if (g) g.rotation.y = THREE.MathUtils.damp(g.rotation.y,
+        unlocked ? (i === 0 ? -1 : 1) * Math.PI/2 : 0, 7, dt);
+    });
+  });
+  return <>{[-1,1].map((side,i) =>
+    <group key={side} ref={g => { pivots.current[i]=g; }} position-x={side*.94}>
+      <group position-x={-side*.47}>
+        <mesh position-y={1.19} castShadow>
+          <boxGeometry args={[.935,2.38,.09]} />
+          <meshStandardMaterial color={MAT.woodDark} />
+        </mesh>
+        {[.54,1.67].map(y=><mesh key={y} position-y={y}>
+          <boxGeometry args={[.714,y<1?.72:1.04,.116]} />
+          <meshStandardMaterial color={MAT.wood} roughness={.52} />
+        </mesh>)}
+        {[.16,1.02,2.18].map(y=><mesh key={y} position={[side*.29,y,0]}>
+          <boxGeometry args={[.34,.065,.137]} />
+          <meshStandardMaterial color={MAT.iron} metalness={.46} />
+        </mesh>)}
+        {[-1,1].map(face=><mesh key={face} position={[-side*.32,1.02,face*.09]}>
+          <sphereGeometry args={[.063,10,8]} />
+          <meshStandardMaterial color={MAT.brass} roughness={.28} metalness={.58} />
+        </mesh>)}
+      </group>
+    </group>)}</>;
+}
+
 export function ProceduralProp({
   prop,
   highlighted,
@@ -81,6 +112,13 @@ export function ProceduralProp({
   const highlight = highlighted ? (
     <HighlightRing w={prop.footprint.w} d={prop.footprint.d} />
   ) : null;
+
+  if (prop.kind === "interior_door") {
+    return <group position={[px,0,pz]} rotation={[0,rot,0]}>
+      <StudyDoor unlocked={prop.blocked === false} />
+      {highlight}
+    </group>;
+  }
 
   if (prop.id.startsWith("tea_")) {
     return <group position={[px,0,pz]} rotation={[0,rot,0]}>

@@ -11,6 +11,20 @@ export const useView = create(persist(() => ({
   first: false, fov: 70, sensitivity: 1, invert: false,
 }), { name: "escape.view.v1" }));
 export const useAim = create(() => ({ prompt: "", paused: false, locked: false }));
+const touchKeys = new Set<string>();
+function TouchPad() {
+  return <div style={{position:"fixed",left:14,bottom:"23%",display:"grid",
+    gridTemplateColumns:"repeat(3, 46px)",gap:3,pointerEvents:"auto",touchAction:"none"}}>
+    {["","KeyW","","KeyA","KeyS","KeyD"].map((key,i) => key ?
+      <button key={key} type="button" style={{height:44,touchAction:"none",opacity:.82}}
+        aria-label={["","Forward","","Left","Back","Right"][i]}
+        onPointerDown={e=>{ e.currentTarget.setPointerCapture(e.pointerId); touchKeys.add(key); }}
+        onLostPointerCapture={()=>touchKeys.delete(key)}
+        onPointerCancel={()=>touchKeys.delete(key)}
+        onPointerUp={()=>touchKeys.delete(key)}>{["","▲","","◀","▼","▶"][i]}</button> :
+      <span key={i}/>)}
+  </div>;
+}
 let heading = 0;
 export function compass() {
   return (Math.round(-heading / (Math.PI / 2)) % 4 + 4) % 4;
@@ -36,14 +50,16 @@ export function ViewSettings() {
 export function Sight() {
   const { prompt, locked, paused } = useAim();
   if (paused) return null;
-  return <div style={{position:"absolute", top:"50%", left:"50%", pointerEvents:"none",
+  const touch = navigator.maxTouchPoints > 0;
+  return <>{touch && <TouchPad />}<div style={{position:"absolute", top:"50%", left:"50%", pointerEvents:"none",
     color:"#ffe3a4", textShadow:"0 1px 4px black", textAlign:"center", transform:"translate(-50%,-50%)"}}>
     <span style={{fontSize:22}}>⊙</span>
     <div style={{position:"absolute", top:35, left:"50%", transform:"translateX(-50%)",
       background:"#170e0bc9", width:"max-content", maxWidth:"60vw", padding:"4px 10px", borderRadius:5}}>
-      {prompt || (locked ? "WASD · Esc for cursor" : "Click to look · WASD · arrows to turn · E to inspect")}
+      {touch ? (prompt.replace(/^E · /,"Tap · ") || "Drag to look · tap to inspect") :
+        prompt || (locked ? "WASD · Esc for cursor" : "Click to look · WASD · arrows to turn · E to inspect")}
     </div>
-  </div>;
+  </div></>;
 }
 
 export function FirstPerson() {
@@ -91,6 +107,7 @@ export function FirstPerson() {
     const el = gl.domElement;
     const c = controls;
     const reset = () => {
+      touchKeys.clear();
       c.keys.clear();
       c.drag = false;
       if (document.pointerLockElement === el) document.exitPointerLock();
@@ -116,11 +133,32 @@ export function FirstPerson() {
       }
     };
     const up = (e: KeyboardEvent) => { c.keys.delete(e.code); };
-    const look = (e: MouseEvent) => {
-      if (document.pointerLockElement !== el && !c.drag) return;
+    const turn = (dx: number,dy: number) => {
       const { sensitivity, invert } = useView.getState();
-      heading -= e.movementX * .002 * sensitivity;
-      c.pitch = THREE.MathUtils.clamp(c.pitch + e.movementY * .002 * sensitivity * (invert ? 1 : -1), -1.48, 1.4);
+      heading -= dx * .002 * sensitivity;
+      c.pitch = THREE.MathUtils.clamp(c.pitch + dy * .002 * sensitivity * (invert ? 1 : -1), -1.48, 1.4);
+    };
+    const look = (e: MouseEvent) => {
+      if (document.pointerLockElement === el || c.drag) turn(e.movementX,e.movementY);
+    };
+    let finger: { id:number; x:number; y:number; travel:number } | undefined;
+    const touch = (e: TouchEvent) => {
+      e.preventDefault();
+      const t = e.changedTouches[0];
+      if (!t) return;
+      if (e.type === "touchstart" && !finger) {
+        finger = {id:t.identifier,x:t.clientX,y:t.clientY,travel:0};
+      } else if (finger && finger.id === t.identifier) {
+        if (e.type === "touchmove") {
+          const dx=t.clientX-finger.x, dy=t.clientY-finger.y;
+          finger.travel += Math.hypot(dx,dy);
+          turn(dx*2,dy*2);
+          finger.x=t.clientX; finger.y=t.clientY;
+        } else {
+          if (e.type === "touchend" && finger.travel<8) inspect();
+          finger=undefined;
+        }
+      }
     };
     const press = (e: MouseEvent) => {
       if (e.button === 2) { c.drag = true; return; }
@@ -139,6 +177,8 @@ export function FirstPerson() {
     window.addEventListener("mousemove", look);
     window.addEventListener("mouseup", release);
     document.addEventListener("pointerlockchange", lock);
+    const events = ["touchstart","touchmove","touchend","touchcancel"] as const;
+    for (const event of events) el.addEventListener(event,touch,{passive:false});
     el.addEventListener("mousedown", press);
     el.addEventListener("contextmenu", prevent);
     return () => {
@@ -149,6 +189,7 @@ export function FirstPerson() {
       window.removeEventListener("mousemove", look);
       window.removeEventListener("mouseup", release);
       document.removeEventListener("pointerlockchange", lock);
+      for (const event of events) el.removeEventListener(event,touch);
       el.removeEventListener("mousedown", press);
       el.removeEventListener("contextmenu", prevent);
       reset();
@@ -160,7 +201,7 @@ export function FirstPerson() {
     const me = g.state?.players[g.localPlayerId];
     if (!me || !g.state) return;
     const c = controls;
-    const key = (k: string) => Number(c.keys.has(k));
+    const key = (k: string) => Number(c.keys.has(k) || touchKeys.has(k));
     cam.position.set(me.x+.5, 1.21, me.z+.5);
     heading += (key("ArrowLeft")-key("ArrowRight")) * Math.min(dt,.05)*2;
     c.pitch = THREE.MathUtils.clamp(c.pitch + (key("ArrowUp")-key("ArrowDown"))*Math.min(dt,.05)*1.6,-1.48,1.4);
