@@ -1,0 +1,187 @@
+import { useEffect, useMemo } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import * as THREE from "three";
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
+import { buildBlockedGrid, hasLineOfSight, type PropDef } from "@victorian/shared";
+import { useGame } from "../state/gameStore";
+import { isIgnitable } from "./lantern";
+
+export const useView = create(persist(() => ({
+  first: false, fov: 70, sensitivity: 1, invert: false,
+}), { name: "escape.view.v1" }));
+export const useAim = create(() => ({ prompt: "", paused: false, locked: false }));
+let heading = 0;
+export function compass() {
+  return (Math.round(-heading / (Math.PI / 2)) % 4 + 4) % 4;
+}
+export function ViewSettings() {
+  const v = useView();
+  return <>
+    <button type="button" onClick={() => useView.setState({ first: !v.first })}>
+      {v.first ? "Isometric" : "First person"} · V
+    </button>
+    {v.first && <details>
+      <summary>View settings</summary>
+      <label>FOV {v.fov}° <input type="range" min="55" max="95" value={v.fov}
+        onChange={e => useView.setState({ fov: +e.target.value })} /></label>
+      <label>Look speed <input type="range" min=".25" max="3" step=".05" value={v.sensitivity}
+        onChange={e => useView.setState({ sensitivity: +e.target.value })} /></label>
+      <label><input type="checkbox" checked={v.invert}
+        onChange={e => useView.setState({ invert: e.target.checked })} /> Invert pitch</label>
+    </details>}
+  </>;
+}
+
+export function Sight() {
+  const { prompt, locked, paused } = useAim();
+  if (paused) return null;
+  return <div style={{position:"absolute", top:"50%", left:"50%", pointerEvents:"none",
+    color:"#ffe3a4", textShadow:"0 1px 4px black", textAlign:"center", transform:"translate(-50%,-50%)"}}>
+    <span style={{fontSize:22}}>⊙</span>
+    <div style={{position:"absolute", top:35, left:"50%", transform:"translateX(-50%)",
+      background:"#170e0bc9", width:"max-content", maxWidth:"60vw", padding:"4px 10px", borderRadius:5}}>
+      {prompt || (locked ? "WASD · Esc for cursor" : "Click to look · WASD · arrows to turn · E to inspect")}
+    </div>
+  </div>;
+}
+
+export function FirstPerson() {
+  const { gl, set, size, scene } = useThree();
+  const cam = useMemo(() => new THREE.PerspectiveCamera(70, 1, .036, 150), []);
+  const fov = useView(s => s.fov);
+  const paused = useAim(s => s.paused);
+  const controls = useMemo(() => ({
+    keys: new Set<string>(), pitch: -.16, next: 0, ray: new THREE.Raycaster(),
+    center: new THREE.Vector2(), drag: false,
+  }), []);
+  useEffect(() => {
+    const game = useGame.getState();
+    const me = game.state?.players[game.localPlayerId];
+    const layout = game.state?.layout;
+    heading = me && layout ? Math.atan2(me.x+.5-layout.width/2, me.z+.5-layout.depth/2) : 0;
+    set({ camera: cam });
+  }, [cam, set]);
+  useEffect(() => {
+    cam.aspect = size.width / Math.max(1, size.height);
+    cam.fov = fov;
+    cam.updateProjectionMatrix();
+  }, [cam, size.width, size.height, fov]);
+
+  function target(): PropDef | undefined {
+    const g = useGame.getState();
+    if (!g.state || g.activePuzzle || g.roomLoading || g.state.escaped || useAim.getState().paused) return;
+    const ray = controls.ray;
+    ray.setFromCamera(controls.center, cam);
+    ray.far = 2.75;
+    for (const hit of ray.intersectObjects(scene.children, true)) {
+      if (!(hit.object instanceof THREE.Mesh)) continue;
+      let node: THREE.Object3D | null = hit.object;
+      while (node && !node.userData.propId && !node.userData.barrier) node = node.parent;
+      if (!node) continue;
+      if (node.userData.barrier) return;
+      const p = g.state.layout.props.find(x => x.id === node!.userData.propId);
+      if (!p || p.taken) continue;
+      if (p.interactive || isIgnitable(p)) return p;
+      if (!p.clutter && p.blocked !== false) return;
+    }
+  }
+
+  useEffect(() => {
+    const el = gl.domElement;
+    const c = controls;
+    const reset = () => {
+      c.keys.clear();
+      c.drag = false;
+      if (document.pointerLockElement === el) document.exitPointerLock();
+      useAim.setState({ prompt: "", locked: false });
+    };
+    if (paused) { reset(); return; }
+    const lock = () => {
+      c.keys.clear();
+      useAim.setState({ locked: document.pointerLockElement === el });
+    };
+    const inspect = () => {
+      const p = target();
+      const game = useGame.getState();
+      if (p && !game.path.length) game.clickProp(p);
+    };
+    const down = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.altKey || e.metaKey || e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement || useGame.getState().activePuzzle) return;
+      if (e.code === "KeyE" && !e.repeat) inspect();
+      if (/^(Arrow|Key[WASD]$)/.test(e.code)) {
+        e.preventDefault();
+        c.keys.add(e.code);
+      }
+    };
+    const up = (e: KeyboardEvent) => { c.keys.delete(e.code); };
+    const look = (e: MouseEvent) => {
+      if (document.pointerLockElement !== el && !c.drag) return;
+      const { sensitivity, invert } = useView.getState();
+      heading -= e.movementX * .002 * sensitivity;
+      c.pitch = THREE.MathUtils.clamp(c.pitch + e.movementY * .002 * sensitivity * (invert ? 1 : -1), -1.48, 1.4);
+    };
+    const press = (e: MouseEvent) => {
+      if (e.button === 2) { c.drag = true; return; }
+      if (e.button !== 0) return;
+      if (document.pointerLockElement === el) return inspect();
+      try { void Promise.resolve(el.requestPointerLock()).catch(fallback); } catch { fallback(); }
+    };
+    const fallback = () => useGame.getState().showToast("Right-drag or use arrows to look · E to inspect");
+    const release = () => { c.drag = false; };
+    const prevent = (e: Event) => e.preventDefault();
+    const focus = (e: FocusEvent) => { if (e.target instanceof HTMLInputElement) reset(); };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", reset);
+    window.addEventListener("focusin", focus);
+    window.addEventListener("mousemove", look);
+    window.addEventListener("mouseup", release);
+    document.addEventListener("pointerlockchange", lock);
+    el.addEventListener("mousedown", press);
+    el.addEventListener("contextmenu", prevent);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", reset);
+      window.removeEventListener("focusin", focus);
+      window.removeEventListener("mousemove", look);
+      window.removeEventListener("mouseup", release);
+      document.removeEventListener("pointerlockchange", lock);
+      el.removeEventListener("mousedown", press);
+      el.removeEventListener("contextmenu", prevent);
+      reset();
+    };
+  }, [gl, paused, controls, scene, cam]);
+
+  useFrame((_, dt) => {
+    const g = useGame.getState();
+    const me = g.state?.players[g.localPlayerId];
+    if (!me || !g.state) return;
+    const c = controls;
+    const key = (k: string) => Number(c.keys.has(k));
+    cam.position.set(me.x+.5, 1.21, me.z+.5);
+    heading += (key("ArrowLeft")-key("ArrowRight")) * Math.min(dt,.05)*2;
+    c.pitch = THREE.MathUtils.clamp(c.pitch + (key("ArrowUp")-key("ArrowDown"))*Math.min(dt,.05)*1.6,-1.48,1.4);
+    cam.rotation.set(c.pitch, heading, 0, "YXZ");
+    cam.updateMatrixWorld();
+    if (paused || g.activePuzzle || g.roomLoading || g.state.escaped) return;
+    c.next -= dt;
+    if (c.next <= 0) {
+      c.next = .09;
+      const p = target();
+      const prompt = p ? "E · " + (p.kind === "chest" ? "Search " : "") + p.label : "";
+      if (useAim.getState().prompt !== prompt) useAim.setState({ prompt });
+    }
+    const f = key("KeyW")-key("KeyS"), r = key("KeyD")-key("KeyA");
+    if ((!f && !r) || g.path.length) return;
+    const angle = Math.round((Math.atan2(r,f)-heading)*4/Math.PI)*Math.PI/4;
+    const from = { x: Math.round(me.x), z: Math.round(me.z) };
+    const to = { x: from.x+Math.round(Math.sin(angle)), z: from.z-Math.round(Math.cos(angle)) };
+    const l = g.state.layout;
+    const grid = buildBlockedGrid(l.width,l.depth,l.props,{walkMask:l.walkMask});
+    if (hasLineOfSight(grid,from,to)) g.clickTile(to.x,to.z);
+  });
+  return null;
+}

@@ -7,6 +7,7 @@ import { useGame } from "../state/gameStore";
 import { IsoCameraControls } from "./IsoCamera";
 import { ProceduralProp } from "./procedural/Furniture";
 import { VictorianAvatar } from "./procedural/Character";
+import { FirstPerson, useView } from "./FirstPerson";
 import { viewBridge } from "./viewBridge";
 
 const TILE = 1;
@@ -22,6 +23,7 @@ function ViewBridgeSync() {
 }
 
 export function RoomScene() {
+  const first = useView(s => s.first);
   const state = useGame((s) => s.state);
   const path = useGame((s) => s.path);
   const activePuzzle = useGame((s) => s.activePuzzle);
@@ -40,7 +42,7 @@ export function RoomScene() {
     <>
       <RoomReadyGate />
       <ViewBridgeSync />
-      <IsoCameraControls />
+      {first ? <FirstPerson /> : <IsoCameraControls />}
       <color attach="background" args={[voidColor]} />
       {/* Distance darkness — Exp2 outdoors so unlit areas fall into midnight without grey patches.
           Linear indoors so the cutaway room doesn't wash out under the distant iso camera. */}
@@ -72,7 +74,7 @@ export function RoomScene() {
         </>
       )}
       <RoomShell layout={state.layout} />
-      <FloorGrid layout={state.layout} />
+      {!first && <FloorGrid layout={state.layout} />}
       {state.layout.props
         .filter((p) => !p.taken)
         .map((p) => (
@@ -80,7 +82,7 @@ export function RoomScene() {
         ))}
       <HintWorldArrow />
       <CrateTargetBeacon layout={state.layout} />
-      <Reticle />
+      {!first && <Reticle />}
       <Players
         state={state}
         localId={localId}
@@ -433,7 +435,56 @@ function surfaceColor(
   }
 }
 
+/** One instance per exposed tile edge, including the sides of internal archways. */
+function EnclosedRoom({ layout, paper, trim }: {
+  layout: RoomRuntimeState["layout"]; paper: THREE.Texture; trim: string;
+}) {
+  const { width, depth, seed } = layout;
+  const edges = useMemo(() => {
+    const list: THREE.Matrix4[] = [];
+    const floor = (x: number, z: number) => x >= 0 && z >= 0 && x < width && z < depth &&
+      (!layout.walkMask || !!layout.walkMask[z]?.[x]);
+    for (let z=0; z<depth; z++) for (let x=0; x<width; x++) {
+      if (!floor(x,z)) continue;
+      for (let i=0; i<4; i++) {
+        const a = i*Math.PI/2, dx = Math.round(Math.sin(a)), dz = Math.round(Math.cos(a));
+        if (floor(x+dx,z+dz)) continue;
+        list.push(new THREE.Matrix4().makeRotationY(a).setPosition(x+.5+dx*.5,0,z+.5+dz*.5));
+      }
+    }
+    return list;
+  }, [width,depth,seed,layout.shape,layout.testKitchen]);
+  return <group userData={{barrier:true}}>
+    <mesh position={[width/2,3.24,depth/2]}>
+      <boxGeometry args={[width,.08,depth]} /><meshStandardMaterial color="#574133" />
+    </mesh>
+    <WallBand edges={edges} y={2} h={2.4} depth={.05} color="#fff1df" map={paper} />
+    <WallBand edges={edges} y={.4} h={.8} depth={.09} color={trim} />
+    <WallBand edges={edges} y={.82} h={.065} depth={.14} color="#8a5833" />
+    <WallBand edges={edges} y={.08} h={.14} depth={.13} color="#281710" />
+    <WallBand edges={edges} y={3.1} h={.17} depth={.18} color={trim} />
+    <WallBand edges={edges} y={3} h={.028} depth={.15} color="#b88b51" />
+  </group>;
+}
+
+function WallBand({ edges, y, h, depth, color, map }: {
+  edges: THREE.Matrix4[]; y: number; h: number; depth: number; color: string; map?: THREE.Texture;
+}) {
+  const ref = useRef<THREE.InstancedMesh>(null);
+  useEffect(() => {
+    const mesh = ref.current!;
+    edges.forEach((m,i) => mesh.setMatrixAt(i,m));
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [edges]);
+  return <instancedMesh ref={ref} args={[undefined,undefined,edges.length]} position-y={y} receiveShadow>
+    <boxGeometry args={[1.001,h,depth]} />
+    <meshStandardMaterial color={color} map={map} roughness={.72} />
+  </instancedMesh>;
+}
+
 function RoomShell({ layout }: { layout: RoomRuntimeState["layout"] }) {
+  const first = useView(s => s.first);
   const w = layout.width * TILE;
   const d = layout.depth * TILE;
   const wallH = 3.2;
@@ -459,7 +510,9 @@ function RoomShell({ layout }: { layout: RoomRuntimeState["layout"] }) {
         surfaces={surfaces}
       />
 
-      {exterior ? (
+      {first && !exterior ? (
+        <EnclosedRoom layout={layout} paper={damask} trim={trim} />
+      ) : exterior ? (
         <>
           {/* Low perimeter hedge / stone curb instead of full indoor walls */}
           <mesh position={[w / 2, 0.18, -0.15]} castShadow receiveShadow>
@@ -839,12 +892,14 @@ function PropClickable({ prop }: { prop: PropDef }) {
     ((active || (clickable && hoverId === prop.id)) && canSee) || (isCratePlate && pushing);
   return (
     <group
+      userData={{ propId: prop.id }}
       onClick={(e) => {
         e.stopPropagation();
+        if (useView.getState().first) return;
         if (clickable) clickProp(prop);
       }}
       onPointerOver={(e) => {
-        if (!clickable) return;
+        if (useView.getState().first || !clickable) return;
         e.stopPropagation();
         document.body.style.cursor = canSee ? "pointer" : "not-allowed";
         setHoverProp({
@@ -983,6 +1038,7 @@ function Players({
   const flareUntil = useGame((s) => s.flareUntil);
   const activePuzzle = useGame((s) => s.activePuzzle);
   const flareBoost = Date.now() < flareUntil ? 1.85 : 1;
+  const first = useView(s => s.first);
   const gripping =
     !!activePuzzle && state.puzzles[activePuzzle.puzzleId]?.kind === "push_crate";
   const gripProp = gripping
@@ -1002,7 +1058,7 @@ function Players({
         return (
           <group key={p.id} position={[p.x + 0.5, 0, p.z + 0.5]}>
             <PlayerLanternAura boost={p.id === localId ? flareBoost : 1} />
-            <VictorianAvatar
+            {(!first || p.id !== localId) && <VictorianAvatar
               appearance={p.appearance}
               facing={faceYaw}
               moving={localGrip ? false : p.id === localId ? localMoving : !!p.moving}
@@ -1017,7 +1073,7 @@ function Players({
               heldItemId={p.heldItemId}
               lantern
               flareBoost={p.id === localId ? flareBoost : 1}
-            />
+            />}
           </group>
         );
       })}

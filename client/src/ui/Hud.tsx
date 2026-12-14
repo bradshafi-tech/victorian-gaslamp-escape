@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { formatSeed, makeSeedKey } from "@victorian/shared";
+import { compass, Sight, useAim, useView, ViewSettings } from "../game/FirstPerson";
 import { useGame } from "../state/gameStore";
 import { PuzzleModal } from "./PuzzleModal";
 import { AssetBrowser } from "./AssetBrowser";
@@ -106,7 +107,12 @@ export function Hud() {
   const pushingCrate =
     !!activePuzzle && state?.puzzles[activePuzzle.puzzleId]?.kind === "push_crate";
 
-  /** Arrow / WASD dirs relative to current iso camera corner */
+  const first = useView(s => s.first);
+  const paused = !!(activePuzzle || lobbyOpen || roomLoading || escaped || versusWinner ||
+    assetDrawer || hiscoresOpen || emotesOpen || (mobile && (missionOpen || menuOpen)));
+  useEffect(() => { useAim.setState({ paused }); }, [paused]);
+
+  /** Use the nearest cardinal heading when gripping a crate. */
   const screenToWorldDir = (screen: "up" | "down" | "left" | "right"): "n" | "s" | "e" | "w" => {
     const maps: Record<number, Record<"up" | "down" | "left" | "right", "n" | "s" | "e" | "w">> = {
       0: { up: "n", down: "s", left: "w", right: "e" },
@@ -114,7 +120,7 @@ export function Hud() {
       2: { up: "s", down: "n", left: "e", right: "w" },
       3: { up: "w", down: "e", left: "s", right: "n" },
     };
-    return maps[((cameraCorner % 4) + 4) % 4]![screen]!;
+    return maps[first ? compass() : ((cameraCorner % 4) + 4) % 4]![screen]!;
   };
 
   useEffect(() => {
@@ -137,8 +143,10 @@ export function Hud() {
         }
       }
 
-      if (e.key === "q" || e.key === "Q") rotate(-1);
-      if (e.key === "e" || e.key === "E") rotate(1);
+      if (e.code === "KeyV" && !paused && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey)
+        useView.setState({ first: !first });
+      if (!first && (e.key === "q" || e.key === "Q")) rotate(-1);
+      if (!first && (e.key === "e" || e.key === "E")) rotate(1);
       if (e.key === "f" || e.key === "F") flareLantern();
       // Enter focuses chat so you can keep speaking
       if (e.key === "Enter" && !e.ctrlKey && !e.metaKey) {
@@ -149,7 +157,7 @@ export function Hud() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [
-    rotate,
+    rotate, first, paused,
     flareLantern,
     pushingCrate,
     activePuzzle,
@@ -187,6 +195,7 @@ export function Hud() {
   return (
     <div className={`hud ${mobile ? "hud-mobile" : ""}`}>
       <SpeechOverlay />
+      {first && <Sight />}
       <div className="hud-top-bar">
         {/* Mission panel */}
         <div className={`hud-mission panel ${missionOpen ? "expanded" : "collapsed"}`}>
@@ -329,12 +338,13 @@ export function Hud() {
                   </div>
                 )}
               </div>
-              <button type="button" onClick={() => rotate(-1)}>
+              <ViewSettings />
+              {!first && <><button type="button" onClick={() => rotate(-1)}>
                 Rotate View Q
               </button>
               <button type="button" onClick={() => rotate(1)}>
                 Rotate View E
-              </button>
+              </button></>}
               <button
                 type="button"
                 className={flaring ? "flare-active" : ""}
