@@ -146,6 +146,7 @@ export function Lobby() {
       {authError&&<small role="alert">{authError}</small>}
       <div className="pair"><button className="gold" disabled={authBusy}>Sign in</button>
       <button type="button" disabled={authBusy} onClick={()=>void authenticate(true)}>Register</button></div>
+      <small>Accounts save in this browser when the online ledger is offline.</small>
       <button type="button" disabled={authBusy} onClick={()=>{guestSession=true;enter(true);setAuthPass("");setAuthError(null)}}>Continue as guest  ›</button>
     </form>
   </div>;
