@@ -3,7 +3,6 @@ import { formatSeed, makeSeedKey } from "@victorian/shared";
 import { compass, Sight, useAim, useView, ViewSettings } from "../game/FirstPerson";
 import { useGame } from "../state/gameStore";
 import { PuzzleModal } from "./PuzzleModal";
-import { AssetBrowser } from "./AssetBrowser";
 import { Lobby } from "./Lobby";
 import { HiscoresDrawer } from "./HiscoresDrawer";
 import { formatHiscoreTime } from "./hiscoresFormat";
@@ -36,11 +35,9 @@ export function Hud() {
   const hint = useGame((s) => s.hint);
   const lobbyOpen = useGame((s) => s.lobbyOpen);
   const roomLoading = useGame((s) => s.roomLoading);
-  const assetDrawer = useGame((s) => s.assetDrawer);
   const escaped = state?.escaped;
   const rotate = useGame((s) => s.rotateCamera);
   const lanternHint = useGame((s) => s.lanternHint);
-  const setAssetDrawer = useGame((s) => s.setAssetDrawer);
   const setLobbyOpen = useGame((s) => s.setLobbyOpen);
   const regen = useGame((s) => s.regen);
   const chat = useGame((s) => s.chat);
@@ -110,7 +107,7 @@ export function Hud() {
 
   const first = useView(s => s.first);
   const paused = !!(activePuzzle || puzzleResult || lobbyOpen || roomLoading || escaped || versusWinner ||
-    assetDrawer || hiscoresOpen || emotesOpen || (mobile && (missionOpen || menuOpen)));
+    hiscoresOpen || emotesOpen || (mobile && (missionOpen || menuOpen)));
   useEffect(() => { useAim.setState({ paused }); }, [paused]);
 
   useEffect(() => {
@@ -367,9 +364,6 @@ export function Hud() {
               <button type="button" onClick={lanternHint} title="Costs 100 marks · +30s">
                 Lantern Hint (−100)
               </button>
-              <button type="button" onClick={() => setAssetDrawer(true)}>
-                Asset Browser
-              </button>
               <button type="button" onClick={() => setLobbyOpen(true)}>
                 Co-Op Lobby
               </button>
@@ -581,7 +575,6 @@ export function Hud() {
 
       <PuzzleModal />
       <JumpScareOverlay />
-      {assetDrawer && <AssetBrowser />}
       {toast && <div className="toast">{toast}</div>}
       {hint && (
         <div className="toast" style={{ transform: "translate(-50%, 80%)" }}>
