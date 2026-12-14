@@ -1,3 +1,4 @@
+import { useGame } from "../../state/gameStore";
 import { Component, Suspense, useRef, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -45,7 +46,12 @@ export function ProceduralProp({
   lit?: boolean;
 }) {
   const role = prop.assetRole || prop.kind;
-  const asset = assetFromUrl(role, prop.modelUrl);
+  const asset = assetFromUrl(role, prop.kind === "chest" ? "/models/world/ward.glb" : prop.modelUrl);
+  const candles = prop.kind === "candelabra" || prop.kind === "candle_bank";
+  const open = useGame((s) => prop.kind === "chest" && !!prop.puzzleId &&
+    (!!s.state?.puzzles[prop.puzzleId]?.solved ||
+      (s.activePuzzle?.propId === prop.id && !s.path.length &&
+       s.state?.puzzles[prop.puzzleId]?.kind === "inspect_clue")));
   const px = (prop.x + prop.footprint.w / 2) * TILE;
   const pz = (prop.z + prop.footprint.d / 2) * TILE;
   const rot = (prop.rotY * Math.PI) / 2;
@@ -120,14 +126,15 @@ export function ProceduralProp({
           >
             {pickupMark}
             <group position={[0, pickupMark ? 0.1 : 0, 0]}>
-              <GlbProp url={asset.url} footprint={prop.footprint} role={role} />
+              <GlbProp url={asset.url} footprint={prop.rotY % 2
+                ? { w: prop.footprint.d, d: prop.footprint.w } : prop.footprint} role={role} open={open} />
             </group>
             {highlight}
             {lit && (
               <pointLight
-                position={[0, 1.4, 0]}
-                intensity={1.1}
-                distance={3.2}
+                position={[0, candles ? 0.72 : role === "streetlamp" ? 2.3 : 1.15, 0]}
+                intensity={candles ? 0.48 : role === "streetlamp" ? 1.6 : 1.1}
+                distance={candles ? 1.9 : role === "streetlamp" ? 4.6 : 3.2}
                 decay={2}
                 color="#ff9d3b"
               />
