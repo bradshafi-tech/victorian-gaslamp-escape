@@ -34,26 +34,19 @@ export function RoomScene() {
   const bright = !!state.layout.testKitchen;
   const exterior = !!state.layout.mood?.exterior;
   const theme = state.layout.theme;
-  const voidColor = bright
-    ? "#1a1410"
-    : exterior
-      ? first && theme!=="dungeon_crypt" ? "#74869b" : state.layout.mood?.sky ?? "#05060c"
-      : "#05060a";
+  const mist = theme==="misty_forest" ? "#1b3337" : theme==="saffron_bazaar" ? "#30202a"
+    : theme==="dungeon_crypt" ? "#171828" : exterior ? "#202940" : "#151627";
+  const voidColor = bright ? "#1a1410" : first ? mist : state.layout.mood?.sky ?? "#05060a";
+  // The cutaway camera is about 39 units from the room centre.
+  const density = first ? (exterior ? .157 : .103) : (exterior ? .013 : .009);
   return (
     <>
       <RoomReadyGate />
       <ViewBridgeSync />
       {first ? <FirstPerson /> : <IsoCameraControls />}
       <color attach="background" args={[voidColor]} />
-      {/* Distance darkness — Exp2 outdoors so unlit areas fall into midnight without grey patches.
-          Linear indoors so the cutaway room doesn't wash out under the distant iso camera. */}
-      {bright ? (
-        <fog attach="fog" args={[voidColor, 70, 120]} />
-      ) : exterior ? (
-        <fogExp2 attach="fog" args={[voidColor, first ? .067 : .008]} />
-      ) : (
-        <fog attach="fog" args={[voidColor, 48, 90]} />
-      )}
+      {bright ? <fog attach="fog" args={[voidColor,70,120]} />
+        : <fogExp2 attach="fog" args={[mist,density]} />}
       {bright ? (
         <>
           <ambientLight intensity={0.85} color="#fff4e0" />
@@ -70,9 +63,9 @@ export function RoomScene() {
       ) : (
         <>
           {/* Dim void — lantern + hearth do the reading light */}
-          <ambientLight intensity={0.78} color="#f2ceb6" />
-          <hemisphereLight args={["#ffe4c4", "#a97a61", .82]} />
-          <directionalLight position={[-5,9,6]} color="#bdcaff" intensity={1.22} />
+          <ambientLight intensity={.22} color="#aec1de" />
+          <hemisphereLight args={["#a0b3dc", "#67505c", .36]} />
+          <directionalLight position={[-5,9,6]} color="#bdcaff" intensity={.42} />
         </>
       )}
       <RoomShell layout={state.layout} />
@@ -161,22 +154,22 @@ function MoonlitExterior({
   return (
     <>
       <ambientLight
-        intensity={crypt ? .42 : bazaar ? .72 : .63}
+        intensity={crypt ? .26 : bazaar ? .34 : .28}
         color={ambient}
       />
-      <hemisphereLight args={["#c1dafa", "#695858", crypt ? .65 : bazaar ? .92 : .8]} />
+      <hemisphereLight args={["#c1dafa", "#695858", crypt ? .37 : bazaar ? .42 : .36]} />
       {/* High cool moon — silhouettes props without washing the lantern pools.
           Bazaar uses a warm saffron “moon” so the street reads lantern-lit. */}
       <directionalLight
         position={crypt ? [4, 14, -6] : bazaar ? [6, 18, 4] : [-8, 22, 10]}
-        intensity={crypt ? 1.45 : bazaar ? 2.6 : 3.6}
+        intensity={crypt ? .81 : bazaar ? 1.1 : 1.45}
         color={moon}
         castShadow={false}
       />
       {/* Soft fill opposite the moon */}
       <directionalLight
         position={[6, 8, -10]}
-        intensity={bazaar ? .65 : .44}
+        intensity={bazaar ? .31 : .21}
         color={ambient}
         castShadow={false}
       />
@@ -226,12 +219,12 @@ function ThemedAtmosphere({
   depth: number;
 }) {
   if (theme === "haunted_graveyard") {
-    return <GroundFog width={width} depth={depth} color="#161e2e" density={16} height={0.22} />;
+    return <GroundFog width={width} depth={depth} color="#657693" density={16} height={0.22} />;
   }
   if (theme === "misty_forest") {
     return (
       <>
-        <GroundFog width={width} depth={depth} color="#142018" density={14} height={0.32} />
+        <GroundFog width={width} depth={depth} color="#628887" density={14} height={0.32} />
         <DriftingMotes width={width} depth={depth} color="#c8e0b8" count={36} />
       </>
     );
@@ -239,7 +232,7 @@ function ThemedAtmosphere({
   if (theme === "dungeon_crypt") {
     return (
       <>
-        <GroundFog width={width} depth={depth} color="#1a1410" density={12} height={0.18} />
+        <GroundFog width={width} depth={depth} color="#626382" density={12} height={0.18} />
         <DriftingMotes width={width} depth={depth} color="#ffb060" count={24} yMin={0.4} yMax={2.2} />
       </>
     );
@@ -247,7 +240,7 @@ function ThemedAtmosphere({
   if (theme === "saffron_bazaar") {
     return (
       <>
-        <GroundFog width={width} depth={depth} color="#2a1810" density={10} height={0.2} />
+        <GroundFog width={width} depth={depth} color="#906d67" density={10} height={0.2} />
         <DriftingMotes
           width={width}
           depth={depth}
@@ -286,7 +279,7 @@ function GroundFog({
         z: Math.random() * depth,
         s: 2.8 + Math.random() * 4.2,
         phase: Math.random() * Math.PI * 2,
-        baseOp: 0.09 + Math.random() * 0.07,
+        baseOp: .17 + Math.random() * .11,
         spin: (Math.random() - 0.5) * 0.08,
       });
     }
@@ -468,7 +461,7 @@ function RoomShell({layout}:{layout:Layout}) {
           {Array.from({length:6},(_,i)=><Band key={i} edges={stacks} y={.65+i*.42} h={.047} depth={.21} color="#805034"/>)}
         </>}
         <Band edges={windows} y={1.94} h={1.75} span={.88} depth={.048} color="#41231a"/>
-        <Band edges={windows} y={1.94} h={1.58} span={.74} depth={.061} color="#6b95aa" glow="#40586f"/>
+        <Band edges={windows} y={1.94} h={1.58} span={.74} depth={.061} color="#263755" glow="#182338"/>
         <Band edges={windows} y={1.94} h={1.61} span={.042} depth={.084} color="#3b261d"/>
         {[1.55,1.95,2.35].map(y=><Band key={y} edges={windows} y={y} h={.034} span={.79} depth={.08} color="#452b1b"/>)}
         <Band edges={windows} y={1.09} h={.068} span={.96} depth={.22} color="#865937"/>
@@ -478,7 +471,7 @@ function RoomShell({layout}:{layout:Layout}) {
       {[1.88,2.22].map(y=><Band key={y} edges={lights} y={y} h={.06} depth={.25} span={.225} color="#946135"/>)}
       {lights.filter((_,i)=>i%Math.max(1,Math.ceil(lights.length/4))===0).map((m,i)=>
         <group key={i} matrix={m} matrixAutoUpdate={false}>
-          <pointLight position={[0,2,-.36]} intensity={3.7} distance={4.6} color="#ffb459"/>
+          <pointLight position={[0,2,-.36]} intensity={2.55} distance={3.65} color="#ffb459"/>
         </group>)}
     </group>
   </>;
@@ -822,7 +815,7 @@ function Players({
           <group key={p.id} position={[p.x + 0.5, 0, p.z + 0.5]}>
             <PlayerLanternAura boost={p.id === localId ? flareBoost : 1} />
             {first && p.id === localId && (
-              <pointLight position={[0,1.08,0]} intensity={2.6*flareBoost}
+              <pointLight position={[0,1.08,0]} intensity={3.35*flareBoost}
                 distance={5} decay={2} color="#ffbd70" />
             )}
             {(!first || p.id !== localId) && <VictorianAvatar

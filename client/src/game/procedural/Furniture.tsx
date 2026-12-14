@@ -724,7 +724,7 @@ function PropMesh({
             />
           </mesh>
           {lit && (
-            <pointLight position={[0, 1.4, 0]} intensity={1.25} distance={3.4} decay={2} color="#ff8c24" castShadow />
+            <pointLight position={[0, 1.4, 0]} intensity={2.3} distance={3.9} decay={2} color="#ff8c24" castShadow />
           )}
         </group>
       );
@@ -763,7 +763,7 @@ function PropMesh({
             </group>
           ))}
           {lit && (
-            <pointLight position={[0, 1.85, 0.05]} intensity={1.1} distance={3.2} decay={2} color="#ff8c24" castShadow />
+            <pointLight position={[0, 1.85, 0.05]} intensity={2.1} distance={3.6} decay={2} color="#ff8c24" castShadow />
           )}
         </group>
       );
@@ -958,7 +958,7 @@ function PropMesh({
               </mesh>
             </group>
           ))}
-          {lit && <pointLight position={[0, 0.42, 0]} intensity={1.0} distance={3.0} decay={2} color="#ff9d3b" />}
+          {lit && <pointLight position={[0, 0.42, 0]} intensity={.85} distance={2.45} decay={2} color="#ff9d3b" />}
         </group>
       );
     case "globe":
@@ -1141,7 +1141,7 @@ function PropMesh({
               </mesh>
             </group>
           ))}
-          {lit && <pointLight position={[0, 1.4, 0]} intensity={1.15} distance={3.4} decay={2} color="#ff9d3b" />}
+          {lit && <pointLight position={[0, 1.4, 0]} intensity={1.3} distance={2.85} decay={2} color="#ff9d3b" />}
         </group>
       );
     case "compass_dial":
@@ -1314,9 +1314,11 @@ function GrandfatherClock() {
 function RoaringFireplace({ w }: { w: number }) {
   const flame = useRef<THREE.Mesh>(null);
   const flame2 = useRef<THREE.Mesh>(null);
+  const firelight = useRef<THREE.PointLight>(null);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
     if (flame.current) flame.current.scale.set(1, 0.85 + Math.sin(t * 11) * 0.22, 1);
+    if (firelight.current) firelight.current.intensity = 3.8 + .33*Math.sin(t*11) + .19*Math.sin(t*14+1);
     if (flame2.current) flame2.current.scale.set(1, 0.9 + Math.sin(t * 14 + 1) * 0.18, 1);
   });
   const bw = Math.max(w, 1.6);
@@ -1399,7 +1401,7 @@ function RoaringFireplace({ w }: { w: number }) {
         <coneGeometry args={[0.1, 0.32, 6]} />
         <meshStandardMaterial color="#ffcc44" emissive="#ffaa00" emissiveIntensity={1.8} toneMapped={false} />
       </mesh>
-      <pointLight position={[0, 0.6, 0.4]} intensity={1.45} distance={5} decay={2} color={MAT.hearth} castShadow />
+      <pointLight ref={firelight} position={[0, .65, .52]} intensity={3.8} distance={5} decay={2} color="#ff873d" castShadow />
       <mesh position={[0, 0.04, 0.3]} receiveShadow>
         <boxGeometry args={[bw * 0.72, 0.08, 0.42]} />
         <meshStandardMaterial color="#3a3430" roughness={0.9} />
