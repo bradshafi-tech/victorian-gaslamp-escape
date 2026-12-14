@@ -1,10 +1,13 @@
 node_modules
 dist
+client/dist
+shared/dist
+server/dist
 .DS_Store
 *.log
 .env
 .env.local
-client/public/assets/local/
+# Import cache / temp downloads only — keep authored local GLBs tracked for GitHub agents
 client/public/assets/web-cache/
 !client/public/assets/.gitkeep
 # Blender scenery pipeline — always track these
@@ -12,3 +15,4 @@ client/public/assets/web-cache/
 !client/public/textures/world/
 .vite
 .wrangler
+*.tsbuildinfo
