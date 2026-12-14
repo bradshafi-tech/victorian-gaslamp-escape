@@ -1,0 +1,22 @@
+name: Escape review build
+on:
+  push:
+    branches: [feature/escape-lantern-view]
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npm run typecheck
+      - run: node --import ./scripts/node-ts.mjs scripts/smoke-puzzles.ts
+      - run: node --import ./scripts/node-ts.mjs scripts/check-parlour.mjs
