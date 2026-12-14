@@ -1,0 +1,26 @@
+{
+  "name": "victorian-escape",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "workspaces": [
+    "client",
+    "server",
+    "shared"
+  ],
+  "scripts": {
+    "dev": "concurrently -n client,server -c yellow,cyan \"npm run dev -w client\" \"npm run dev -w server\"",
+    "dev:client": "npm run dev -w client",
+    "dev:server": "npm run dev -w server",
+    "build": "npm run build -w shared && npm run build -w client && npm run build -w server",
+    "import-assets": "tsx scripts/importAssets.ts",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "deploy:pages": "npm run build -w shared && npm run build -w client && wrangler pages deploy client/dist --project-name=victorian-gaslamp-escape --commit-dirty=true",
+    "deploy:kick": "npm run deploy:pages"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2"
+  }
+}

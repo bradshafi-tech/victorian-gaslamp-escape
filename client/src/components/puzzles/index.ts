@@ -1,0 +1,10 @@
+export * from "./types";
+export * from "./foley";
+export { SlidingPortraitPuzzle } from "./SlidingPortraitPuzzle";
+export { PipeFlowPuzzle } from "./PipeFlowPuzzle";
+export { CryptexPuzzle } from "./CryptexPuzzle";
+export { DeductionLockPuzzle } from "./DeductionLockPuzzle";
+export { OrganChimePuzzle } from "./OrganChimePuzzle";
+export { GearTrainPuzzle } from "./GearTrainPuzzle";
+export { PotionBalancePuzzle } from "./PotionBalancePuzzle";
+export { SwitchboardPuzzle } from "./SwitchboardPuzzle";

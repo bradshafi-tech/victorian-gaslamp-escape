@@ -1,0 +1,14 @@
+node_modules
+dist
+.DS_Store
+*.log
+.env
+.env.local
+client/public/assets/local/
+client/public/assets/web-cache/
+!client/public/assets/.gitkeep
+# Blender scenery pipeline — always track these
+!client/public/models/world/
+!client/public/textures/world/
+.vite
+.wrangler
