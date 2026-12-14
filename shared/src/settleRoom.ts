@@ -36,7 +36,9 @@ export function settleRoom(l:Layout):Vec2 {
   let best=-Infinity, chosen=spawn;
   for(const t of starts){
     if(!free(t.x,t.z)||!count(t,free)) continue;
-    const score=(door && t.x>=door.x ? -100000 : 0) +
+    const buffer=[...directions,[1,1],[1,-1],[-1,1],[-1,-1]]
+      .filter(([a,b])=>clear(t.x+a,t.z+b)).length;
+    const score=buffer*3+(door && t.x>=door.x ? -100000 : 0) +
       (clear(t.x,t.z)?10000:0)+(count(t,clear)>0?2000:0)+
       (area.get(index(t.x,t.z))??0)*5+count(t,clear)*6-
       Math.hypot(t.x-spawn.x,t.z-spawn.z)*3;
