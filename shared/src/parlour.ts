@@ -1,1 +1,78 @@
-aW1wb3J0IHsgYWRqYWNlbnRTdGFuZFRpbGUsIGJ1aWxkQmxvY2tlZEdyaWQsIGZpbmRQYXRoLCBmYWNpbmdUb3dhcmQgfSBmcm9tICIuL3BhdGhmaW5kaW5nIjsKaW1wb3J0IHsgZm9vdHByaW50VGlsZXMgfSBmcm9tICIuL29jY3VwYW5jeSI7CmltcG9ydCB0eXBlIHsgUHJvcERlZiwgUHV6emxlU3RhdGUsIFJvb21MYXlvdXQgfSBmcm9tICIuL3R5cGVzIjsKCnR5cGUgUGxhbiA9IFBpY2s8Um9vbUxheW91dCwgInByb3BzIiB8ICJ3aWR0aCIgfCAiZGVwdGgiIHwgIndhbGtNYXNrIiB8ICJzcGF3biIgfCAic2VlZCI+OwoKZXhwb3J0IGZ1bmN0aW9uIGZ1cm5pc2hQYXJsb3VyKGw6IFBsYW4pOiBQdXp6bGVTdGF0ZSB8IHVuZGVmaW5lZCB7CiAgY29uc3QgeyBwcm9wcywgd2lkdGgsIGRlcHRoLCBzcGF3biwgd2Fsa01hc2sgfSA9IGw7CiAgY29uc3QgZ3JpZCA9IGJ1aWxkQmxvY2tlZEdyaWQod2lkdGgsZGVwdGgscHJvcHMse3dhbGtNYXNrfSk7CiAgY29uc3QgYXZhaWxhYmxlID0gKHg6IG51bWJlcix6OiBudW1iZXIpID0+IHg+PTAgJiYgej49MCAmJiB4PHdpZHRoICYmIHo8ZGVwdGggJiYKICAgICFncmlkLmJsb2NrZWRbeip3aWR0aCt4XTsKICBjb25zdCBvY2N1cGllZCA9IG5ldyBTZXQocHJvcHMuZmxhdE1hcChwID0+IGZvb3RwcmludFRpbGVzKHAueCxwLnoscC5mb290cHJpbnQpKQogICAgLm1hcCh0ID0+IHQueip3aWR0aCt0LngpKTsKICBvY2N1cGllZC5hZGQoc3Bhd24ueip3aWR0aCtzcGF3bi54KTsKCiAgLy8gTGVhdmUgYSBmdWxsIHdhbGtpbmcgcmluZy4gTm8gY2hhaXIgY2FuIGNvbnN1bWUgYW4gYXBwcm9hY2ggdGlsZSBvciBzcGxpdCBhIHBhc3NhZ2UuCiAgLy8gQ3JhdGUgcm91dGVzIG5lZWQgYWRkaXRpb25hbCBjbGVhcmFuY2UsIHNvIGxlYXZlIHRob3NlIHJvb21zIGFsb25lLgogIGlmICghcHJvcHMuc29tZShwID0+IHAucHVzaGFibGUgfHwgcC5wdXp6bGVJZCA9PT0gInB1c2hfY3JhdGUiKSkgewogICAgY29uc3Qgc3BvdHM6IHt4Om51bWJlcjt6Om51bWJlcjtkeDpudW1iZXI7ZHo6bnVtYmVyO3Njb3JlOm51bWJlcn1bXSA9IFtdOwogICAgZm9yIChsZXQgeD0xO3g8d2lkdGgtMTt4KyspIGZvciAobGV0IHo9MTt6PGRlcHRoLTE7eisrKSB7CiAgICAgIGZvciAoY29uc3QgZHggb2YgWzAsMV0pIHsKICAgICAgICBjb25zdCBkej0xLWR4OwogICAgICAgIGxldCBmcmVlPXRydWU7CiAgICAgICAgZm9yIChsZXQgaT0tMS1keDtpPD0xK2R4ICYmIGZyZWU7aSsrKSBmb3IgKGxldCBqPS0xLWR6O2o8PTErZHo7aisrKSB7CiAgICAgICAgICBpZiAoIWF2YWlsYWJsZSh4K2kseitqKSB8fCBvY2N1cGllZC5oYXMoKHoraikqd2lkdGgreCtpKSkgeyBmcmVlPWZhbHNlOyBicmVhazsgfQogICAgICAgIH0KICAgICAgICBpZiAoZnJlZSkgc3BvdHMucHVzaCh7eCx6LGR4LGR6LHNjb3JlOk1hdGguaHlwb3QoeCsuNS13aWR0aC8yLHorLjUtZGVwdGgvMil9KTsKICAgICAgfQogICAgfQogICAgY29uc3QgYmVzdCA9IHNwb3RzLnNvcnQoKGEsYikgPT4gYS5zY29yZS1iLnNjb3JlKS5maW5kKHQ9PmZpbmRQYXRoKGdyaWQsc3Bhd24sdCkubGVuZ3RoKTsKICAgIGlmIChiZXN0KSB7CiAgICAgIGNvbnN0IHt4LHosZHgsZHp9PWJlc3Q7CiAgICAgIHByb3BzLnB1c2goe2lkOiJ0ZWFfdGFibGUiLGtpbmQ6ImRlc2siLGxhYmVsOiJSb3Nld29vZCB0ZWEgdGFibGUiLHgseixyb3RZOmR4PzE6MCwKICAgICAgICBmb290cHJpbnQ6e3c6MSxkOjF9LGJsb2NrZWQ6dHJ1ZX0pOwogICAgICBmb3IgKGNvbnN0IHNpZGUgb2YgWy0xLDFdKSB7CiAgICAgICAgY29uc3Qgc2VhdD17eDp4K3NpZGUqZHgsejp6K3NpZGUqZHp9OwogICAgICAgIHByb3BzLnB1c2goe2lkOiJ0ZWFfY2hhaXJfIitzaWRlLGtpbmQ6ImNoYWlyIixsYWJlbDoiVmVsdmV0IGRpbmluZyBjaGFpciIsLi4uc2VhdCwKICAgICAgICAgIHJvdFk6ZmFjaW5nVG93YXJkKHNlYXQsYmVzdCksZm9vdHByaW50Ont3OjEsZDoxfSxibG9ja2VkOnRydWV9KTsKICAgICAgfQogICAgfQogIH0KCiAgY29uc3QgZmluYWxHcmlkPWJ1aWxkQmxvY2tlZEdyaWQod2lkdGgsZGVwdGgscHJvcHMse3dhbGtNYXNrfSk7CiAgZm9yIChjb25zdCBwIG9mIHByb3BzKSB7CiAgICBpZiAocC5raW5kPT09ImNoYWlyIiAmJiAhcC5pZC5zdGFydHNXaXRoKCJ0ZWFfIikpIHsKICAgICAgY29uc3QgZmlyZT1wcm9wcy5maW5kKGY9PmYua2luZD09PSJmaXJlcGxhY2UiKTsKICAgICAgaWYgKGZpcmUpIHAucm90WT1mYWNpbmdUb3dhcmQocCx7eDpmaXJlLngrKGZpcmUuZm9vdHByaW50LnctMSkvMix6OmZpcmUueisoZmlyZS5mb290cHJpbnQuZC0xKS8yfSk7CiAgICB9CiAgICBpZiAocC5pbnRlcmFjdGl2ZSB8fCBwLnB1enpsZUlkIHx8IHAuY2x1dHRlciB8fCBwLmZvb3RwcmludC53IT09MSB8fCBwLmZvb3RwcmludC5kIT09MSB8fAogICAgICAgICFbImNhYmluZXQiLCJib29rc2hlbGYiLCJkZXNrIiwiY2hlc3QiLCJzZXR0ZWUiLCJkaXZhbiIsImxhbXAiXS5pbmNsdWRlcyhwLmtpbmQpKSBjb250aW51ZTsKICAgIGZvciAoY29uc3QgW2R4LGR6XSBvZiBbWzAsMV0sWzEsMF0sWzAsLTFdLFstMSwwXV0pIHsKICAgICAgY29uc3QgeD1wLngtZHgsej1wLnotZHo7CiAgICAgIGlmICgoeDwwfHx6PDB8fHg+PXdpZHRofHx6Pj1kZXB0aHx8ICh3YWxrTWFzayAmJiAhd2Fsa01hc2tbel0/Llt4XSkpICYmCiAgICAgICAgICBhdmFpbGFibGUocC54K2R4LHAueitkeikpIHsKICAgICAgICBwLnJvdFk9ZmFjaW5nVG93YXJkKHAse3g6cC54K2R4LHo6cC56K2R6fSk7CiAgICAgICAgYnJlYWs7CiAgICAgIH0KICAgIH0KICB9CgogIC8vIFJldXNlIGEgc3BhcmUgY2hlc3Qgd2l0aG91dCByZXBsYWNpbmcgYSBjbHVlLCBtb3ZpbmcgYSBibG9ja2VyIG9yIGNvbnN1bWluZyBwdXp6bGUgUk5HLgogIGNvbnN0IGNoZXN0PXByb3BzLmZpbmQocD0+ewogICAgaWYgKHAua2luZCE9PSJjaGVzdCIgfHwgcC5wdXp6bGVJZCB8fCBwLmludGVyYWN0aXZlIHx8IHAucGlja3VwSXRlbUlkIHx8IHAucHVzaGFibGUpIHJldHVybiBmYWxzZTsKICAgIGNvbnN0IHN0YW5kPWFkamFjZW50U3RhbmRUaWxlKGZpbmFsR3JpZCxwLHNwYXduKTsKICAgIHJldHVybiAhIXN0YW5kICYmICEhZmluZFBhdGgoZmluYWxHcmlkLHNwYXduLHN0YW5kKS5sZW5ndGg7CiAgfSk7CiAgaWYgKCFjaGVzdCkgcmV0dXJuOwogIGNoZXN0LmludGVyYWN0aXZlPXRydWU7CiAgY2hlc3QubGFiZWw9IlRoZSBsYW1wbGlnaHRlcuKAmXMgcGF5IGNoZXN0IjsKICBjaGVzdC5wdXp6bGVJZD0id2FyZF9yZWNlaXB0cyI7CiAgY29uc3Qgbj1sLnNlZWQ+Pj4wOwogIGNvbnN0IGRpZ2l0cz1bMStuJTMsNCtNYXRoLmZsb29yKG4vMyklMyw3K01hdGguZmxvb3Iobi85KSUzXTsKICByZXR1cm4ge2lkOmNoZXN0LnB1enpsZUlkLGtpbmQ6ImNvbWJvX3NhZmUiLGxhYmVsOiJUaGUgbWlzc2luZyB3YWdlcyDCtyBPcHRpb25hbCIsCiAgICBtaW5QbGF5ZXJzOjEsc29sdmVkOmZhbHNlLHNvbHV0aW9uOntkaWdpdHN9LHByb2dyZXNzOntkaWdpdHM6WzAsMCwwXX0sCiAgICBjbHVlVGV4dDoiQSBub3RlIGJlbmVhdGggdGhlIGNsYXNwIHJlYWRzIOKAmFNldCBteSB3YWdlcyBpbiBvcmRlciwgZWFybGllc3QgbmlnaHQgZmlyc3Qu4oCZICIgKwogICAgICAiVGhyZWUgc2xpcHMgcmVtYWluLiBGcmlkYXkg4oCUICIrZGlnaXRzWzJdKyIgc2hpbGxpbmdzLiBNb25kYXkg4oCUICIrZGlnaXRzWzBdKwogICAgICAiIHNoaWxsaW5ncy4gV2VkbmVzZGF5IOKAlCAiK2RpZ2l0c1sxXSsiIHNoaWxsaW5ncy4ifTsKfQo=
+import { adjacentStandTile, buildBlockedGrid, findPath, facingToward } from "./pathfinding";
+import { footprintTiles } from "./occupancy";
+import type { PropDef, PuzzleState, RoomLayout } from "./types";
+
+type Plan = Pick<RoomLayout, "props" | "width" | "depth" | "walkMask" | "spawn" | "seed">;
+
+export function furnishParlour(l: Plan): PuzzleState | undefined {
+  const { props, width, depth, spawn, walkMask } = l;
+  const grid = buildBlockedGrid(width,depth,props,{walkMask});
+  const available = (x: number,z: number) => x>=0 && z>=0 && x<width && z<depth &&
+    !grid.blocked[z*width+x];
+  const occupied = new Set(props.flatMap(p => footprintTiles(p.x,p.z,p.footprint))
+    .map(t => t.z*width+t.x));
+  occupied.add(spawn.z*width+spawn.x);
+
+  // Leave a full walking ring. No chair can consume an approach tile or split a passage.
+  // Crate routes need additional clearance, so leave those rooms alone.
+  if (!props.some(p => p.pushable || p.puzzleId === "push_crate")) {
+    const spots: {x:number;z:number;dx:number;dz:number;score:number}[] = [];
+    for (let x=1;x<width-1;x++) for (let z=1;z<depth-1;z++) {
+      for (const dx of [0,1]) {
+        const dz=1-dx;
+        let free=true;
+        for (let i=-1-dx;i<=1+dx && free;i++) for (let j=-1-dz;j<=1+dz;j++) {
+          if (!available(x+i,z+j) || occupied.has((z+j)*width+x+i)) { free=false; break; }
+        }
+        if (free) spots.push({x,z,dx,dz,score:Math.hypot(x+.5-width/2,z+.5-depth/2)});
+      }
+    }
+    const best = spots.sort((a,b) => a.score-b.score).find(t=>findPath(grid,spawn,t).length);
+    if (best) {
+      const {x,z,dx,dz}=best;
+      props.push({id:"tea_table",kind:"desk",label:"Rosewood tea table",x,z,rotY:dx?1:0,
+        footprint:{w:1,d:1},blocked:true});
+      for (const side of [-1,1]) {
+        const seat={x:x+side*dx,z:z+side*dz};
+        props.push({id:"tea_chair_"+side,kind:"chair",label:"Velvet dining chair",...seat,
+          rotY:facingToward(seat,best),footprint:{w:1,d:1},blocked:true});
+      }
+    }
+  }
+
+  const finalGrid=buildBlockedGrid(width,depth,props,{walkMask});
+  for (const p of props) {
+    if (p.kind==="chair" && !p.id.startsWith("tea_")) {
+      const fire=props.find(f=>f.kind==="fireplace");
+      if (fire) p.rotY=facingToward(p,{x:fire.x+(fire.footprint.w-1)/2,z:fire.z+(fire.footprint.d-1)/2});
+    }
+    if (p.interactive || p.puzzleId || (p.clutter && p.kind!=="chest") || p.footprint.w!==1 || p.footprint.d!==1 ||
+        !["cabinet","bookshelf","desk","chest","settee","divan","lamp"].includes(p.kind)) continue;
+    for (const [dx,dz] of [[0,1],[1,0],[0,-1],[-1,0]]) {
+      const x=p.x-dx,z=p.z-dz;
+      if ((x<0||z<0||x>=width||z>=depth|| (walkMask && !walkMask[z]?.[x])) &&
+          available(p.x+dx,p.z+dz)) {
+        p.rotY=facingToward(p,{x:p.x+dx,z:p.z+dz});
+        break;
+      }
+    }
+  }
+
+  // Reuse a spare chest without replacing a clue, moving a blocker or consuming puzzle RNG.
+  const chest=props.find(p=>{
+    if (p.kind!=="chest" || p.puzzleId || p.interactive || p.pickupItemId || p.pushable) return false;
+    const stand=adjacentStandTile(finalGrid,p,spawn);
+    return !!stand && !!findPath(finalGrid,spawn,stand).length;
+  });
+  if (!chest) return;
+  chest.interactive=true;
+  chest.label="The lamplighter’s pay chest";
+  chest.puzzleId="ward_receipts";
+  const n=l.seed>>>0;
+  const digits=[1+n%3,4+Math.floor(n/3)%3,7+Math.floor(n/9)%3];
+  return {id:chest.puzzleId,kind:"combo_safe",label:"The missing wages · Optional",
+    minPlayers:1,solved:false,solution:{digits},progress:{digits:[0,0,0]},
+    clueText:"A note beneath the clasp reads ‘Set my wages in order, earliest night first.’ " +
+      "Three slips remain. Friday — "+digits[2]+" shillings. Monday — "+digits[0]+
+      " shillings. Wednesday — "+digits[1]+" shillings."};
+}

@@ -58,11 +58,78 @@ try{
     if(await snapshot()!==original) break;
   }
   assert.notEqual(await snapshot(),original,"Could not walk from spawn");
+  // Drive the public movement API to approach props. Exercise the actual
+  // camera ray and E on the clue chest, then the interaction API and DOM
+  // for the other puzzle types. No state edits or solution bypasses.
+  async function visit(id) {
+    console.log("VISIT",id);
+    await page.waitForFunction(()=>!game.getState().puzzleResult && !game.getState().activePuzzle);
+    await page.evaluate(id=>{
+      const g=game.getState(), l=g.state.layout;
+      const prop=l.props.find(p=>p.puzzleId===id);
+      const me=g.state.players.local;
+      const spots=[];
+      for(let x=prop.x-1;x<=prop.x+prop.footprint.w;x++)
+      for(let z=prop.z-1;z<=prop.z+prop.footprint.d;z++){
+        if(x>=prop.x && x<prop.x+prop.footprint.w && z>=prop.z && z<prop.z+prop.footprint.d) continue;
+        spots.push({x,z,dist:Math.hypot(x-me.x,z-me.z)});
+      }
+      for(const {x,z} of spots.sort((a,b)=>a.dist-b.dist)){
+        g.clickTile(x,z);
+        if(game.getState().path.length){g.tickMove(30);return}
+      }
+      throw Error("No approach for "+id);
+    },id);
+    await page.waitForTimeout(650);
+    if(id==="clue_frag_chest"){
+      await page.evaluate(id=>{
+        const g=game.getState(), prop=g.state.layout.props.find(p=>p.puzzleId===id);
+        const me=g.state.players.local;
+        const dx=prop.x-me.x,dz=prop.z-me.z;
+        const yaw=Math.atan2(-dx,-dz),pitch=Math.atan2(-.92,Math.hypot(dx,dz));
+        const el=document.querySelector(".canvas-wrap canvas");
+        el.dispatchEvent(new MouseEvent("mousedown",{button:2,bubbles:true}));
+        window.dispatchEvent(new MouseEvent("mousemove",{movementX:Math.round((view.camera.rotation.y-yaw)/.002),
+          movementY:Math.round((view.camera.rotation.x-pitch)/.002)}));
+        window.dispatchEvent(new MouseEvent("mouseup",{button:2}));
+      },id);
+      await page.waitForTimeout(1400);
+      await capture("target");
+      await page.keyboard.press("e");
+    }else{
+      await page.evaluate(id=>{
+        const g=game.getState(); g.clickProp(g.state.layout.props.find(p=>p.puzzleId===id));
+      },id);
+    }
+    if(id==="switchboard"){
+      for(let i=0;i<3;i++) await page.locator(".modal button[aria-pressed]").nth(i).click();
+    }
+    if(id==="ward_receipts"){
+      const slips=await page.locator(".modal p").first().innerText();
+      const values=Array.from(slips.matchAll(/(\d) shillings/g),m=>m[1]);
+      for(const [i,d] of [values[1],values[2],values[0]].entries())
+        await page.locator(".modal input").nth(i).fill(d);
+      await page.getByText("Try Combination",{exact:true}).click();
+    }
+    await page.waitForFunction(id=>game.getState().state.puzzles[id]?.solved,id,{timeout:12000});
+    if(id.startsWith("clue_")) await page.locator(".modal .actions button").first().click();
+    if(id==="clue_frag_chest") await capture("opened");
+  }
   const moved=await snapshot();
   await page.keyboard.press("v");
   await page.waitForFunction(()=>window.view.camera?.isOrthographicCamera);
   assert.equal(await snapshot(),moved);
-  await page.evaluate(()=>game.getState().startSolo("misty_forest",17));
+  await page.keyboard.press("v");
+  await page.waitForFunction(()=>view.camera?.isPerspectiveCamera);
+  for(const id of ["clue_frag_chest","clue_frag_portrait","clue_ledger","pickup_parcel",
+    "deliver_parcel","pickup_cache","ward_receipts","switchboard","exit"]) await visit(id);
+  await page.getByText("You Have Escaped",{exact:true}).waitFor();
+  await capture("escape");
+  await page.evaluate(async()=>{
+    const {useView}=await import("/src/game/FirstPerson.tsx");
+    useView.setState({first:false});
+    game.getState().startSolo("misty_forest",17);
+  });
   await ready();
   await capture("forest");
   assert.deepEqual(errors,[]);
