@@ -10,10 +10,10 @@ export type WorldPropRole = "tree" | "grass" | "rock" | "bush" | "path" | "fence
  * When set, assetFromUrl / bestAssetForRole prefer these over procedural / local packs.
  */
 export const WORLD_PROP_OVERRIDE: Partial<Record<WorldPropRole, string>> = {
-  // tree: "/models/world/tree.glb",
-  // grass: "/models/world/grass.glb",
-  // rock: "/models/world/rock.glb",
-  // bush: "/models/world/bush.glb",
+  tree: "/models/world/tree.glb",
+  grass: "/models/world/grass.glb",
+  rock: "/models/world/rock.glb",
+  bush: "/models/world/bush.glb",
 };
 
 /** Outdoor floor tiles — Blender PNGs under /textures/world/ */

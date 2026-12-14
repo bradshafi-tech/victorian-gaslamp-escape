@@ -4,18 +4,18 @@ for (const theme of ["counting_house", "apothecary", "library_vault"] as const) 
   let s = freshSoloState(theme, 99, "apprentice");
   const hasDuo = Object.values(s.puzzles).some((p) => (p.minPlayers ?? 1) >= 2);
   console.log(theme, "solo duo-puzzles?", hasDuo);
-  const clue = Object.values(s.puzzles).find((p) => p.kind === "inspect_clue" && p.id !== "red_herring")!;
-  let r = applyPuzzleInput(s, clue.id, {});
-  for (const [id, p] of Object.entries(r.state.puzzles)) {
-    if (p.solved || (p.minPlayers ?? 1) >= 2 || p.kind === "exit_door" || p.kind === "inspect_clue")
-      continue;
-    if (p.kind === "clock_hands") r = applyPuzzleInput(r.state, id, { ...p.solution });
-    else if (p.kind === "combo_safe") r = applyPuzzleInput(r.state, id, { digits: p.solution.digits });
-    else if (p.kind === "book_order") r = applyPuzzleInput(r.state, id, { order: p.solution.order });
-    else if (p.kind === "gas_valve") r = applyPuzzleInput(r.state, id, { valves: p.solution.valves });
+  // Seed 99 needs the parcel, its delivery, a cache, and the switchboard UI completion event.
+  for (const p of Object.values(s.puzzles)) {
+    if (p.kind === "exit_door" || p.id === "ward_receipts") continue;
+    const propId = s.layout.props.find(prop => prop.puzzleId === p.id)?.id;
+    const result = applyPuzzleInput(s, p.id, p.kind === "switchboard" ? { solved: true } : p.solution,
+      { playerId: "local", propId });
+    if (!result.ok) throw Error(theme + " " + p.id + ": " + result.message);
+    s = result.state;
   }
-  r = applyPuzzleInput(r.state, "exit", {});
-  console.log(theme, "EXIT", r.ok, "escaped=", r.state.escaped);
+  const r = applyPuzzleInput(s, "exit", {});
+  if (!r.ok || !r.state.escaped || hasDuo) throw Error(theme + ": " + r.message);
+  console.log(theme, "escaped without bonus chest");
 }
 
 const coop = generateRoom({ theme: "counting_house", difficulty: "investigator", coopMode: true, seed: 7 });

@@ -102,7 +102,7 @@ function FrameCamera() {
     const persp = camera as THREE.PerspectiveCamera;
     // Pull back further on short/wide preview boxes
     const aspect = size.width / Math.max(1, size.height);
-    const dist = aspect > 1.2 ? 5.0 : 5.4;
+    const dist = Math.max(3.65, 2.35 / Math.max(.2,aspect));
     persp.position.set(1.4, 1.4, dist);
     persp.fov = 34;
     persp.near = 0.1;
@@ -132,12 +132,12 @@ export function CharacterPreview({ appearance }: { appearance: PlayerAppearance 
         }}
       >
         <FrameCamera />
-        <color attach="background" args={["#120c08"]} />
+        <directionalLight position={[-2,3,-3]} intensity={3} color="#a6dce5" />
         <fog attach="fog" args={["#120c08", 9, 18]} />
-        <ambientLight intensity={0.82} color="#ffd8a8" />
+        <ambientLight intensity={1.3} color="#ffd8a8" />
         <directionalLight
           position={[2.0, 4.2, 3.2]}
-          intensity={1.65}
+          intensity={2.65}
           color="#fff0d0"
           castShadow
           shadow-mapSize={[512, 512]}

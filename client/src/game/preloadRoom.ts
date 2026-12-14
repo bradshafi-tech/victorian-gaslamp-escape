@@ -1,6 +1,8 @@
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 // Vite resolves three/examples/jsm → node_modules/three/examples/jsm
 
+declare const __BROKEN_MODELS__: string[];
+export const brokenModels = new Set(__BROKEN_MODELS__);
 const loader = new GLTFLoader();
 const warmed = new Set<string>();
 
@@ -28,7 +30,7 @@ export async function preloadRoomModels(
     0,
     limit
   );
-  const pending = unique.filter((u) => !warmed.has(u));
+  const pending = unique.filter((u) => !warmed.has(u) && !brokenModels.has(u));
   if (!pending.length) return;
 
   let cursor = 0;
@@ -42,7 +44,7 @@ export async function preloadRoomModels(
         await loader.loadAsync(url);
         warmed.add(url);
       } catch {
-        /* missing mesh — procedural fallback handles it */
+        brokenModels.add(url);
       }
       done++;
       opts?.onProgress?.(done, total);

@@ -1,0 +1,43 @@
+name: Escape review build
+on:
+  push:
+    branches: [feature/escape-lantern-view]
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npm run typecheck
+      - run: node --import ./scripts/node-ts.mjs scripts/smoke-puzzles.ts
+      - run: node --import ./scripts/node-ts.mjs scripts/check-parlour.mjs
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: npm install --no-save --ignore-scripts playwright-core@1.55.0
+      - run: |
+          npm run dev:client > /tmp/escape-vite.log 2>&1 &
+          curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:5174 > /dev/null
+          node scripts/review-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: escape-screens
+          path: proof/

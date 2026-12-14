@@ -1,4 +1,5 @@
-import { useState } from "react";
+import "./estateMenu.css";
+import { useEffect, useMemo, useState } from "react";
 import { useGame } from "../state/gameStore";
 import type { Difficulty, RoomTheme } from "@victorian/shared";
 import { makeSeedKey } from "@victorian/shared";
@@ -66,6 +67,15 @@ function nearestSwatch(color: string, list: readonly { color: string }[]) {
   return list.find((s) => s.color.toLowerCase() === hex)?.color ?? list[0]!.color;
 }
 
+let guestSession=false;
+type Page="Main menu"|"Character"|"Difficulty"|"Maps"|"Multiplayer"|"Account";
+function Dial(){
+  return <svg className="estate-dial" viewBox="-200 -200 400 400" aria-hidden="true" fill="none" stroke="currentColor">
+    {[154,174,179,194].map(r=><circle key={r} r={r} strokeWidth={r===174?1.3:.55}/>)}
+    {Array.from({length:120},(_,i)=><path key={i} transform={"rotate("+i*3+")"} d={i%10===0?"M0 -173V-155l4 -6 -4 -6 -4 6 4 6":i%5===0?"M0 -173V-162":"M0 -173V-169"}/>)}
+    {["XII","III","VI","IX"].map((v,i)=><text key={v} transform={"rotate("+i*90+")"} y="-182" textAnchor="middle" fill="currentColor" stroke="none" fontSize="11">{v}</text>)}
+  </svg>
+}
 export function Lobby() {
   const appearance = useGame((s) => s.appearance);
   const setAppearance = useGame((s) => s.setAppearance);
@@ -86,6 +96,11 @@ export function Lobby() {
   const register = useGame((s) => s.register);
   const login = useGame((s) => s.login);
   const logout = useGame((s) => s.logout);
+  const saveCharacter = useGame((s) => s.saveCharacter);
+  const createCharacter = useGame((s) => s.createCharacter);
+  const loadCharacter = useGame((s) => s.loadCharacter);
+  const removeCharacter = useGame((s) => s.removeCharacter);
+  const listCharacters = useGame((s) => s.listCharacters);
   const [code, setCode] = useState("");
   const [theme, setTheme] = useState<RoomTheme | "random">("random");
   const [hiscoresOpen, setHiscoresOpen] = useState(false);
@@ -93,6 +108,9 @@ export function Lobby() {
   const [authPass, setAuthPass] = useState("");
   const [authError, setAuthError] = useState<string | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
+  const [charNote, setCharNote] = useState<string | null>(null);
+  const [rosterTick, setRosterTick] = useState(0);
+  const savedDetectives = useMemo(() => listCharacters(), [rosterTick, listCharacters, appearance]);
 
   const roomTheme = theme === "random" ? undefined : theme;
   const activeSeedKey =
@@ -103,22 +121,54 @@ export function Lobby() {
   const coatActive = nearestSwatch(appearance.coat, COAT_SWATCHES);
   const hairActive = nearestSwatch(appearance.hair || "#3a2a1a", HAIR_SWATCHES);
 
-  return (
-    <div className="lobby">
-      <div className="lobby-wardrobe panel">
-        <header className="lobby-header">
-          <h1>Victorian Gaslamp Escape</h1>
-          <p className="sub">
-            Step into gaslit Victorian parlors, decode hidden ciphers, and unravel intricate
-            clockwork mysteries before the final bell tolls.
-          </p>
-        </header>
-
-        <div className="lobby-split">
-          {/* Left — 3D showcase */}
-          <aside className="lobby-stage">
-            <CharacterPreview appearance={appearance} />
-            <div className="nameplate">
+  const [guest,enter]=useState(guestSession);
+  const [page,go]=useState<Page>("Main menu");
+  const home=()=>go("Main menu");
+  useEffect(()=>{
+    function back(e:KeyboardEvent){if(e.key==="Escape"&&!hiscoresOpen)home()}
+    window.addEventListener("keydown",back);
+    return ()=>window.removeEventListener("keydown",back);
+  },[hiscoresOpen]);
+  async function authenticate(signUp:boolean){
+    if(authBusy)return;
+    setAuthBusy(true);setAuthError(null);
+    try{await (signUp?register:login)(authUser,authPass);setAuthPass("");home()}
+    catch(e){setAuthError(e instanceof Error?e.message:"Unable to sign in")}
+    finally{setAuthBusy(false)}
+  }
+  const title=<h1><small>Victorian</small>Gaslamp<span>Escape</span></h1>;
+  if(!account&&!guest)return <div className="estate entry">
+    <Dial/>
+    <form onSubmit={e=>{e.preventDefault();void authenticate(false)}}>
+      {title}
+      <input aria-label="Username" autoComplete="username" placeholder="Username" maxLength={16} value={authUser} onChange={e=>setAuthUser(e.target.value)}/>
+      <input aria-label="Password" autoComplete="current-password" placeholder="Password" type="password" value={authPass} onChange={e=>setAuthPass(e.target.value)}/>
+      {authError&&<small role="alert">{authError}</small>}
+      <div className="pair"><button className="gold" disabled={authBusy}>Sign in</button>
+      <button type="button" disabled={authBusy} onClick={()=>void authenticate(true)}>Register</button></div>
+      <small>Accounts save in this browser when the online ledger is offline.</small>
+      <button type="button" disabled={authBusy} onClick={()=>{guestSession=true;enter(true);setAuthPass("");setAuthError(null)}}>Continue as guest  ›</button>
+    </form>
+  </div>;
+  const level=DIFFICULTY_CARDS.find(d=>d.id===difficulty)?.title;
+  const map=THEME_PILLS.find(t=>t.id===theme)?.label;
+  return (<div className="estate">
+    <header>{title}<div className="record"><small>Selected mystery</small>{map}<br/>{level}</div></header>
+    <div className="figure"><Dial/><CharacterPreview appearance={appearance}/>
+      <div className="signature">{account?.username||appearance.name||"Guest detective"}<small>◆ {lanternMarks} Lantern Marks</small></div>
+    </div>
+    <section className="folio" aria-label={page} key={page}>
+      <h2>{page}</h2>
+      {page==="Main menu"?<>
+        {state&&<button className="gold" onClick={()=>setLobbyOpen(false)}>Resume</button>}
+        <button className={state?"":"gold"} onClick={()=>startSolo(roomTheme)}>Play solo</button>
+        {(["Character","Difficulty","Maps","Multiplayer"] as const).map(item=>
+          <button className="choice" key={item} onClick={()=>go(item)}>{item}<span>{item==="Maps"?map:item==="Difficulty"?level:""}  ›</span></button>)}
+        <button onClick={()=>setHiscoresOpen(true)}>World highscores</button>
+        <button className="quiet" onClick={()=>go("Account")}>{account?"Account":"Guest"} · Options</button>
+      </>:<>
+        {page==="Character"&&<>
+          <div className="nameplate">
               <label htmlFor="display-name">Calling Card</label>
               <input
                 id="display-name"
@@ -127,85 +177,12 @@ export function Lobby() {
                 maxLength={16}
                 onChange={(e) => setAppearance({ name: e.target.value.slice(0, 16) })}
                 placeholder="Enter your name..."
-                disabled={!!account}
               />
             </div>
-            <div className="marks-badge panel">
-              <span>Lantern Marks</span>
-              <strong>{lanternMarks}</strong>
-              {superiorStreak > 0 && <em>Superior ★{superiorStreak}</em>}
-              <small>Hints cost {HINT_COST} · +30s</small>
-            </div>
-            <div className="auth-panel panel">
-              {account ? (
-                <>
-                  <p className="auth-status">
-                    Signed in as <strong>{account.username}</strong>
-                  </p>
-                  <button type="button" className="bar-btn" onClick={logout}>
-                    Sign out (free play)
-                  </button>
-                </>
-              ) : (
-                <>
-                  <p className="auth-status">Account (optional) — or free play with a calling card</p>
-                  <input
-                    className="nameplate-input"
-                    placeholder="Username"
-                    value={authUser}
-                    maxLength={16}
-                    onChange={(e) => setAuthUser(e.target.value)}
-                    autoComplete="username"
-                  />
-                  <input
-                    className="nameplate-input"
-                    type="password"
-                    placeholder="Password"
-                    value={authPass}
-                    onChange={(e) => setAuthPass(e.target.value)}
-                    autoComplete="current-password"
-                  />
-                  {authError && <p className="auth-error">{authError}</p>}
-                  <div className="auth-actions">
-                    <button
-                      type="button"
-                      className="bar-btn"
-                      disabled={authBusy}
-                      onClick={() => {
-                        setAuthBusy(true);
-                        setAuthError(null);
-                        void login(authUser, authPass)
-                          .catch((e) => setAuthError(e instanceof Error ? e.message : "Login failed"))
-                          .finally(() => setAuthBusy(false));
-                      }}
-                    >
-                      Sign in
-                    </button>
-                    <button
-                      type="button"
-                      className="bar-btn"
-                      disabled={authBusy}
-                      onClick={() => {
-                        setAuthBusy(true);
-                        setAuthError(null);
-                        void register(authUser, authPass)
-                          .catch((e) => setAuthError(e instanceof Error ? e.message : "Register failed"))
-                          .finally(() => setAuthBusy(false));
-                      }}
-                    >
-                      Register
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-          </aside>
 
-          {/* Right — wardrobe controls */}
-          <section className="lobby-controls">
-            <div className="wardrobe-block">
+          <div className="wardrobe-block">
               <h3>Detective</h3>
-              <div className="pill-row" role="listbox" aria-label="Body">
+              <div className="pill-row" role="group" aria-label="Body">
                 {(
                   [
                     { id: "male" as const, label: "Gentleman" },
@@ -226,7 +203,7 @@ export function Lobby() {
 
             <div className="wardrobe-block">
               <h3>Coat Fabric</h3>
-              <div className="swatch-row" role="listbox" aria-label="Coat colour">
+              <div className="swatch-row" role="group" aria-label="Coat colour">
                 {COAT_SWATCHES.map((s) => (
                   <button
                     key={s.id}
@@ -243,7 +220,7 @@ export function Lobby() {
 
             <div className="wardrobe-block">
               <h3>Hair</h3>
-              <div className="swatch-row" role="listbox" aria-label="Hair colour">
+              <div className="swatch-row" role="group" aria-label="Hair colour">
                 {HAIR_SWATCHES.map((s) => (
                   <button
                     key={s.id}
@@ -258,67 +235,65 @@ export function Lobby() {
               </div>
             </div>
 
-            <div className="wardrobe-block">
-              <h3>Difficulty</h3>
-              <div className="tier-cards">
-                {DIFFICULTY_CARDS.map((d) => (
-                  <button
-                    key={d.id}
-                    type="button"
-                    className={`tier-card ${difficulty === d.id ? "active" : ""}`}
-                    onClick={() => setDifficulty(d.id)}
-                  >
-                    <span className="tier-stars">{d.stars}</span>
-                    <span className="tier-title">{d.title}</span>
-                    <span className="tier-blurb">{d.blurb}</span>
-                  </button>
-                ))}
-              </div>
+            <div className="pair">
+              <button
+                type="button"
+                className="gold"
+                onClick={() => {
+                  const saved = saveCharacter();
+                  setCharNote(`Saved “${saved.name || "unnamed"}” to this browser`);
+                  setRosterTick((n) => n + 1);
+                }}
+              >
+                Save detective
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  createCharacter();
+                  setCharNote("New detective ready — name them and dress the wardrobe");
+                  setRosterTick((n) => n + 1);
+                }}
+              >
+                Create new
+              </button>
             </div>
-
-            <div className="wardrobe-block">
-              <h3>Chamber</h3>
-              <div className="pill-row theme-pills">
-                {THEME_PILLS.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    className={`style-pill ${theme === t.id ? "active" : ""}`}
-                    onClick={() => setTheme(t.id)}
-                  >
-                    <span className="pill-icon">{t.icon}</span>
-                    {t.label}
-                  </button>
-                ))}
+            {charNote && <small role="status">{charNote}</small>}
+            {savedDetectives.length > 0 && (
+              <div className="wardrobe-block">
+                <h3>Saved detectives</h3>
+                <div className="atlas saved-detectives">
+                  {savedDetectives.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      aria-pressed={c.name === appearance.name && c.coat === appearance.coat && c.body === appearance.body}
+                      onClick={() => {
+                        loadCharacter(c.id);
+                        setCharNote(`Loaded “${c.name || "unnamed"}”`);
+                        setRosterTick((n) => n + 1);
+                      }}
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        if (window.confirm(`Retire “${c.name || "unnamed"}” from this browser?`)) {
+                          removeCharacter(c.id);
+                          setCharNote("Detective retired");
+                          setRosterTick((n) => n + 1);
+                        }
+                      }}
+                      title="Click to load · right-click to retire"
+                    >
+                      {c.name || "Unnamed"}
+                      <small>{c.body === "female" ? "Lady" : "Gentleman"}</small>
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
-          </section>
-        </div>
-
-        <footer className="lobby-footer">
-          <button
-            type="button"
-            className="cta-primary"
-            onClick={() => startSolo(theme === "random" ? undefined : theme)}
-          >
-            Enter Solo Mystery
-          </button>
-
-          <button
-            type="button"
-            className="cta-secondary"
-            title="Bright chamber with every puzzle including push crate"
-            onClick={() => startTestKitchen()}
-          >
-            QA Test Kitchen (All Puzzles · Bright)
-          </button>
-
-          <button type="button" className="cta-ghost hiscores-lobby-btn" onClick={() => setHiscoresOpen(true)}>
-            World Highscores
-          </button>
-
-          <div className="coop-bar">
-            <div className="coop-bar-label">Multiplayer Expedition (2–6 Players)</div>
+            )}
+        </>}
+        {page==="Difficulty"&&DIFFICULTY_CARDS.map(d=><button key={d.id} aria-pressed={difficulty===d.id} onClick={()=>{setDifficulty(d.id);home()}}>{d.stars} {d.title}<small>{d.blurb}</small></button>)}
+        {page==="Maps"&&<div className="atlas">{THEME_PILLS.map(t=><button key={t.id} aria-pressed={theme===t.id} onClick={()=>{setTheme(t.id);home()}}>{t.label}</button>)}</div>}
+        {page==="Multiplayer"&&<><div className="coop-bar-label">Multiplayer Expedition (2–6 Players)</div>
             <div className="pill-row mp-mode-row">
               <button
                 type="button"
@@ -362,18 +337,16 @@ export function Lobby() {
                   Join
                 </button>
               </div>
-            </div>
-          </div>
-
-          {state && (
-            <button type="button" className="cta-ghost" onClick={() => setLobbyOpen(false)}>
-              Return to Chamber
-            </button>
-          )}
-        </footer>
-      </div>
-
-      <HiscoresDrawer
+            </div></>}
+        {page==="Account"&&<>
+          <p>{account?.username||"Guest"} · {lanternMarks} marks<br/>Hints cost {HINT_COST} marks and 30s<br/>Superior streak {superiorStreak}</p>
+          <button onClick={()=>{guestSession=false;enter(false);home();if(account)logout()}}>{account?"Sign out":"Sign in or register"}</button>
+          <button onClick={()=>startTestKitchen()}>QA test kitchen</button>
+        </>}
+        <button className="quiet" onClick={home}>‹ Back</button>
+      </>}
+    </section>
+    <HiscoresDrawer
         open={hiscoresOpen}
         onClose={() => setHiscoresOpen(false)}
         activeSeedKey={activeSeedKey}

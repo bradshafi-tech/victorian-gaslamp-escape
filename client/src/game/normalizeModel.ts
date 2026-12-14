@@ -115,15 +115,9 @@ export function normalizeModel(
 
   let s: number;
   if (mode === "tall") {
-    // Prefer realistic height; allow canopy / lamp head to overhang the tile
-    s = scaleY;
-    const overflow = role === "tree" ? 1.75 : role === "streetlamp" ? 1.2 : 1.35;
-    const maxAllowedXZ = Math.max(footprint.w, footprint.d) * overflow;
-    if (maxXZ * s > maxAllowedXZ * 1.8) {
-      // Extreme wide mesh — soft clamp but keep at least ~85% of target height
-      const capped = maxAllowedXZ / maxXZ;
-      s = Math.max(capped, scaleY * 0.85);
-    }
+    // Keep solid architecture inside its assigned cells. Only foliage can overhang.
+    const limit = role === "tree" ? 3.5 : role === "streetlamp" ? 1.1 : .96;
+    s = Math.min(scaleY, limit * Math.max(footprint.w, footprint.d) / maxXZ);
   } else if (mode === "flat") {
     s = scaleXZ;
   } else {
@@ -135,5 +129,10 @@ export function normalizeModel(
 
   root.updateMatrixWorld(true);
   const box2 = new THREE.Box3().setFromObject(root);
+  // Scaling around an exported origin can shift an off-centre mesh into the next cell.
+  box2.getCenter(center);
+  root.position.x -= center.x;
+  root.position.z -= center.z;
   root.position.y -= box2.min.y;
+  root.updateMatrixWorld(true);
 }

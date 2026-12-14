@@ -31,7 +31,22 @@ import {
   propCenter,
   seedAmbientLights,
 } from "../game/lantern";
+import { worldOverrideUrl } from "../config/worldAssets";
 import { preloadRoomModels, yieldToPaint } from "../game/preloadRoom";
+import {
+  JUMPSCARE_COOLDOWN_MS,
+  JUMPSCARE_STREAK,
+  pickJumpscare,
+} from "../game/jumpscare";
+import {
+  createCharacter as createSavedCharacter,
+  deleteCharacter as deleteSavedCharacter,
+  loadActiveAppearance,
+  loadRoster,
+  selectCharacter as selectSavedCharacter,
+  upsertCharacter,
+  type SavedCharacter,
+} from "./characters";
 import {
   type AccountPublic,
   HINT_COST,
@@ -113,7 +128,25 @@ type GameStore = {
   hintPenaltyMs: number;
   /** Recent spoken lines for the chat log (oldest → newest) */
   chatLog: { id: string; name: string; text: string; at: number }[];
+  /** Consecutive wrong clicks / failed inputs before a jumpscare */
+  wrongStreak: number;
+  jumpscareReadyAt: number;
+  jumpscare: { image: string; voice: "female" | "male"; at: number } | null;
+  /** Count a dead-end click / failed puzzle; fires scare at streak threshold */
+  noteWrongAction: () => void;
+  /** Successful interact / solve resets the scare streak */
+  noteGoodAction: () => void;
+  dismissJumpscare: () => void;
   setAppearance: (a: Partial<PlayerAppearance>) => void;
+  /** Persist current look into the local detective roster */
+  saveCharacter: () => SavedCharacter;
+  /** Start a blank detective (saved as a new slot) */
+  createCharacter: () => void;
+  /** Load a saved detective by id */
+  loadCharacter: (id: string) => void;
+  /** Remove a saved detective */
+  removeCharacter: (id: string) => void;
+  listCharacters: () => SavedCharacter[];
   register: (username: string, password: string) => Promise<void>;
   login: (username: string, password: string) => Promise<void>;
   logout: () => void;
@@ -388,14 +421,7 @@ export const useGame = create<GameStore>((set, get) => ({
   mode: "lobby",
   playMode: "solo",
   mpSubMode: "coop",
-  appearance: {
-    name: "",
-    coat: "#2c1810",
-    hat: "#111111",
-    hair: "#3a2a1a",
-    hatStyle: "none",
-    body: "male",
-  },
+  appearance: loadActiveAppearance(),
   difficulty: "apprentice",
   state: null,
   localPlayerId: "local",
@@ -435,43 +461,127 @@ export const useGame = create<GameStore>((set, get) => ({
   hintPropId: null,
   hintPenaltyMs: 0,
   chatLog: [],
+  wrongStreak: 0,
+  jumpscareReadyAt: 0,
+  jumpscare: null,
 
-  setAppearance: (a) => set((s) => ({ appearance: { ...s.appearance, ...a } })),
+  noteWrongAction: () => {
+    const { lobbyOpen, roomLoading, jumpscare, jumpscareReadyAt, wrongStreak } = get();
+    if (lobbyOpen || roomLoading || jumpscare) return;
+    const now = Date.now();
+    if (now < jumpscareReadyAt) {
+      set({ wrongStreak: Math.min(wrongStreak + 1, JUMPSCARE_STREAK - 1) });
+      return;
+    }
+    const next = wrongStreak + 1;
+    if (next < JUMPSCARE_STREAK) {
+      set({ wrongStreak: next });
+      return;
+    }
+    const card = pickJumpscare(now);
+    soundscape.unlock();
+    // Sound starts in JumpScareOverlay on the same paint as the image (preloaded).
+    set({
+      wrongStreak: 0,
+      jumpscare: { image: card.image, voice: card.voice, at: now },
+      jumpscareReadyAt: now + JUMPSCARE_COOLDOWN_MS,
+    });
+  },
+
+  noteGoodAction: () => set({ wrongStreak: 0 }),
+
+  dismissJumpscare: () => set({ jumpscare: null }),
+
+  setAppearance: (a) => {
+    const appearance = { ...get().appearance, ...a };
+    set({ appearance });
+    // Autosave wardrobe edits into the active slot so reloads keep the look.
+    upsertCharacter(appearance);
+  },
+
+  saveCharacter: () => {
+    const saved = upsertCharacter(get().appearance);
+    get().showToast(`Saved detective “${saved.name || "unnamed"}”`);
+    return saved;
+  },
+
+  createCharacter: () => {
+    const { appearance } = createSavedCharacter({ name: "" });
+    set({ appearance });
+    get().showToast("New detective — set a calling card and wardrobe");
+  },
+
+  loadCharacter: (id) => {
+    const look = selectSavedCharacter(id);
+    if (!look) {
+      get().showToast("Detective not found.");
+      return;
+    }
+    set({ appearance: look });
+    get().showToast(`Loaded “${look.name || "unnamed"}”`);
+  },
+
+  removeCharacter: (id) => {
+    const appearance = deleteSavedCharacter(id);
+    set({ appearance });
+    get().showToast("Detective retired from the ledger.");
+  },
+
+  listCharacters: () => loadRoster(),
+
   setDifficulty: (d) => set({ difficulty: d }),
   setMpSubMode: (m) => set({ mpSubMode: m }),
 
   hydrateAccount: async () => {
     const me = await fetchMe();
     if (me) {
+      // Keep wardrobe from local save; only fill blank calling cards from the account.
+      const look = get().appearance;
+      const appearance = {
+        ...look,
+        name: (look.name || "").trim() || me.username.slice(0, 16),
+      };
+      upsertCharacter(appearance);
       set({
         account: me,
         authToken: getStoredToken(),
         lanternMarks: me.lanternMarks,
         superiorStreak: me.superiorStreak,
-        appearance: { ...get().appearance, name: me.username.slice(0, 16) },
+        appearance,
       });
     }
   },
 
   register: async (username, password) => {
     const account = await registerAccount(username, password);
+    const appearance = {
+      ...get().appearance,
+      name: account.username.slice(0, 16),
+    };
+    upsertCharacter(appearance);
     set({
       account,
       authToken: getStoredToken(),
       lanternMarks: account.lanternMarks,
       superiorStreak: account.superiorStreak,
-      appearance: { ...get().appearance, name: account.username.slice(0, 16) },
+      appearance,
     });
   },
 
   login: async (username, password) => {
     const account = await loginAccount(username, password);
+    const look = get().appearance;
+    const appearance = {
+      ...look,
+      name: (look.name || "").trim() || account.username.slice(0, 16),
+    };
+    upsertCharacter(appearance);
     set({
       account,
       authToken: getStoredToken(),
       lanternMarks: account.lanternMarks,
       superiorStreak: account.superiorStreak,
-      appearance: { ...get().appearance, name: account.username.slice(0, 16) },
+      appearance,
     });
   },
 
@@ -523,6 +633,7 @@ export const useGame = create<GameStore>((set, get) => ({
   igniteProp: (propId) => {
     set((s) => ({ litProps: { ...s.litProps, [propId]: true } }));
     soundscape.play("success");
+    get().noteGoodAction();
   },
 
   flareLantern: () => {
@@ -568,6 +679,8 @@ export const useGame = create<GameStore>((set, get) => ({
       reticle: null,
       activePuzzle: null,
       chatLog: [],
+      wrongStreak: 0,
+      jumpscare: null,
     });
     void (async () => {
       await yieldToPaint(2);
@@ -578,7 +691,8 @@ export const useGame = create<GameStore>((set, get) => ({
       set({ loadingMessage: "Furnishing the chamber…", loadingProgress: 48 });
       await yieldToPaint(1);
       await preloadRoomModels(
-        state.layout.props.map((p) => p.modelUrl),
+        state.layout.props.map((p) => p.kind === "chest" ? "/models/world/ward.glb" :
+          worldOverrideUrl(p.assetRole || p.kind) ?? p.modelUrl),
         {
           concurrency: 8,
           limit: 56,
@@ -628,6 +742,8 @@ export const useGame = create<GameStore>((set, get) => ({
       loadingProgress: 10,
       lobbyOpen: false,
       state: null,
+      wrongStreak: 0,
+      jumpscare: null,
     });
     void (async () => {
       await yieldToPaint(2);
@@ -639,7 +755,8 @@ export const useGame = create<GameStore>((set, get) => ({
       }
       set({ loadingMessage: "Warming every mechanism…", loadingProgress: 55 });
       await preloadRoomModels(
-        state.layout.props.map((p) => p.modelUrl),
+        state.layout.props.map((p) => p.kind === "chest" ? "/models/world/ward.glb" :
+          worldOverrideUrl(p.assetRole || p.kind) ?? p.modelUrl),
         { concurrency: 8, limit: 48 }
       );
       set({
@@ -727,13 +844,22 @@ export const useGame = create<GameStore>((set, get) => ({
     if (!state) return;
     if (prop.taken) {
       get().showToast("Already taken.");
+      get().noteWrongAction();
       return;
     }
     const ignitable = isIgnitable(prop);
-    if (!prop.interactive && !ignitable) return;
+    // Decorative furniture / dead ends still count as “wrong” clicks toward the scare
+    if (!prop.interactive && !ignitable) {
+      soundscape.unlock();
+      soundscape.play("fail");
+      get().noteWrongAction();
+      get().showToast("Nothing useful here…");
+      return;
+    }
 
     if (!get().isPropIlluminated(prop)) {
       get().showToast("Too dark to inspect — walk closer with your lantern");
+      get().noteWrongAction();
       return;
     }
 
@@ -753,8 +879,10 @@ export const useGame = create<GameStore>((set, get) => ({
     const stand = adjacentStandTile(grid, prop, { x: Math.round(me.x), z: Math.round(me.z) });
     if (!stand) {
       get().showToast("Cannot reach.");
+      get().noteWrongAction();
       return;
     }
+    get().noteGoodAction();
     const from = { x: Math.round(me.x), z: Math.round(me.z) };
     const path = findPath(grid, from, stand);
     const activePuzzle = prop.puzzleId
@@ -837,8 +965,13 @@ export const useGame = create<GameStore>((set, get) => ({
       propId: prop.id,
     });
     const puzzle = result.state.puzzles[puzzleId];
-    if (result.ok) soundscape.play(puzzle?.solved ? "success" : "ui_click");
-    else soundscape.play("fail");
+    if (result.ok) {
+      soundscape.play(puzzle?.solved ? "success" : "ui_click");
+      get().noteGoodAction();
+    } else {
+      soundscape.play("fail");
+      get().noteWrongAction();
+    }
     set({
       state: result.state,
       toast: result.message,
@@ -885,6 +1018,8 @@ export const useGame = create<GameStore>((set, get) => ({
     else if (result.ok && puzzle?.kind === "combo_safe") soundscape.play("safe_open");
     else if (result.ok && !pushPartial) soundscape.play("success");
     else if (!result.ok) soundscape.play("fail");
+    if (result.ok) get().noteGoodAction();
+    else get().noteWrongAction();
     let escapeTimeMs: number | null = get().escapeTimeMs;
     if (result.state.escaped && mode === "solo" && !get().state?.escaped) {
       const penalty = get().hintPenaltyMs;
@@ -983,7 +1118,7 @@ export const useGame = create<GameStore>((set, get) => ({
         (p) =>
           !p.solved &&
           (p.minPlayers ?? 1) < 2 &&
-          p.id !== "red_herring" &&
+          p.id !== "red_herring" && p.id !== "ward_receipts" && p.id !== "ward_register" &&
           p.kind !== "exit_door"
       );
       const frontier = unsolved.filter(
@@ -1154,7 +1289,9 @@ export const useGame = create<GameStore>((set, get) => ({
       }
     }
 
-    const next = structuredClone(state);
+    // Movement only changes one player. Preserve layout identity so walking
+    // doesn't rebuild the floor atlas or restart its texture fetch each frame.
+    const next = { ...state, players: { ...state.players } };
     const moving = nextPath.length > 0;
     next.players[localPlayerId] = { ...me, x, z, facing, yaw, moving };
     const arrived = nextPath.length === 0;

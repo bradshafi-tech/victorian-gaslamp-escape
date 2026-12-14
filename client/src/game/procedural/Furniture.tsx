@@ -1,4 +1,6 @@
-import { Component, Suspense, useRef, type ReactNode } from "react";
+import { brokenModels } from "../preloadRoom";
+import { useGame } from "../../state/gameStore";
+import { Component, Suspense, useRef, useMemo, useEffect, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { PropDef } from "@victorian/shared";
@@ -35,6 +37,74 @@ const MAT = {
   hearth: "#ff6b1a",
 };
 
+function RegisterCabinet({ open }: { open: boolean }) {
+  const drawer=useRef<THREE.Group>(null);
+  useFrame((_,dt)=>{
+    const g=drawer.current;
+    if(g) g.position.z=THREE.MathUtils.damp(g.position.z,open ? .29 : 0,6,dt);
+  });
+  return <group>
+    <mesh position={[0,.91,-.16]} castShadow>
+      <boxGeometry args={[.85,1.82,.26]}/><meshStandardMaterial map={finish()} color="#512c1c"/>
+    </mesh>
+    {[.08,.61,.94,1.7,1.81].map(y=><mesh key={y} position-y={y} castShadow>
+      <boxGeometry args={[.91,.083,.59]}/><meshStandardMaterial map={finish()} color="#94552f"/>
+    </mesh>)}
+    {[-1,1].map(s=><group key={s}>
+      <mesh position={[s*.395,.9,.12]} castShadow>
+        <boxGeometry args={[.067,1.73,.3]}/><meshStandardMaterial map={finish()} color="#94552f"/>
+      </mesh>
+      <mesh position={[s*.17,.345,.17]}>
+        <boxGeometry args={[.32,.43,.13]}/><meshStandardMaterial map={finish()} color="#512c1c"/>
+      </mesh>
+    </group>)}
+    {["#773031","#375750","#a05a2f","#303952"].map((color,i)=>
+      <group key={i} position={[(i-1.5)*.166,1.31,.135]}>
+        <mesh castShadow><boxGeometry args={[.155,.645,.27]}/><meshStandardMaterial color={color}/></mesh>
+        {[-.2,.2].map(y=><mesh key={y} position={[0,y,.138]}>
+          <boxGeometry args={[.148,.025,.012]}/><meshStandardMaterial color={MAT.brass}/>
+        </mesh>)}
+      </group>)}
+    <group ref={drawer}>
+      <mesh position={[0,.67,.08]}><boxGeometry args={[.69,.04,.35]}/><meshStandardMaterial map={finish()} color="#512c1c"/></mesh>
+      <mesh position={[0,.696,.11]}><boxGeometry args={[.32,.012,.21]}/><meshStandardMaterial color={MAT.cream}/></mesh>
+      <mesh position={[0,.77,.247]}><boxGeometry args={[.69,.22,.04]}/><meshStandardMaterial map={finish()} color="#94552f"/></mesh>
+      <mesh position={[0,.77,.29]}><sphereGeometry args={[.048,10,8]}/><meshStandardMaterial color={MAT.brass}/></mesh>
+    </group>
+  </group>;
+}
+
+function StudyDoor({ unlocked }: { unlocked: boolean }) {
+  const pivots = useRef<(THREE.Group | null)[]>([]);
+  useFrame((_, dt) => {
+    pivots.current.forEach((g,i) => {
+      if (g) g.rotation.y = THREE.MathUtils.damp(g.rotation.y,
+        unlocked ? (i === 0 ? -1 : 1) * Math.PI/2 : 0, 7, dt);
+    });
+  });
+  return <>{[-1,1].map((side,i) =>
+    <group key={side} ref={g => { pivots.current[i]=g; }} position-x={side*.94}>
+      <group position-x={-side*.47}>
+        <mesh position-y={1.19} castShadow>
+          <boxGeometry args={[.935,2.38,.09]} />
+          <meshStandardMaterial map={finish()} color="#512c1c" />
+        </mesh>
+        {[.54,1.67].map(y=><mesh key={y} position-y={y}>
+          <boxGeometry args={[.714,y < 1 ? .72 : 1.04,.116]} />
+          <meshStandardMaterial map={finish()} color="#94552f" roughness={.52} />
+        </mesh>)}
+        {[.16,1.02,2.18].map(y=><mesh key={y} position={[side*.29,y,0]}>
+          <boxGeometry args={[.34,.065,.137]} />
+          <meshStandardMaterial color={MAT.iron} metalness={.46} />
+        </mesh>)}
+        {[-1,1].map(face=><mesh key={face} position={[-side*.32,1.02,face*.09]}>
+          <sphereGeometry args={[.063,10,8]} />
+          <meshStandardMaterial color={MAT.brass} roughness={.28} metalness={.58} />
+        </mesh>)}
+      </group>
+    </group>)}</>;
+}
+
 export function ProceduralProp({
   prop,
   highlighted,
@@ -45,7 +115,12 @@ export function ProceduralProp({
   lit?: boolean;
 }) {
   const role = prop.assetRole || prop.kind;
-  const asset = assetFromUrl(role, prop.modelUrl);
+  const asset = assetFromUrl(role, prop.kind === "chest" ? "/models/world/ward.glb" : prop.modelUrl);
+  const candles = prop.kind === "candelabra" || prop.kind === "candle_bank";
+  const open = useGame((s) => (prop.kind === "chest" || prop.kind === "cabinet") && !!prop.puzzleId &&
+    (!!s.state?.puzzles[prop.puzzleId]?.solved ||
+      (s.activePuzzle?.propId === prop.id && !s.path.length &&
+       s.state?.puzzles[prop.puzzleId]?.kind === "inspect_clue")));
   const px = (prop.x + prop.footprint.w / 2) * TILE;
   const pz = (prop.z + prop.footprint.d / 2) * TILE;
   const rot = (prop.rotY * Math.PI) / 2;
@@ -76,6 +151,49 @@ export function ProceduralProp({
     <HighlightRing w={prop.footprint.w} d={prop.footprint.d} />
   ) : null;
 
+  if (prop.puzzleId === "ward_register") {
+    return <group position={[px,0,pz]} rotation={[0,rot,0]}>
+      <RegisterCabinet open={open} />
+      {highlight}
+    </group>;
+  }
+
+  if (prop.kind === "interior_door") {
+    return <group position={[px,0,pz]} rotation={[0,rot,0]}>
+      <StudyDoor unlocked={prop.blocked === false} />
+      {highlight}
+    </group>;
+  }
+
+  if (prop.id.startsWith("tea_")) {
+    return <group position={[px,0,pz]} rotation={[0,rot,0]}>
+      {prop.kind === "chair" ? <PropMesh kind="chair" footprint={prop.footprint} /> :
+        <group>
+          <mesh position-y={.62} castShadow receiveShadow>
+            <cylinderGeometry args={[.47,.45,.075,24]} />
+            <meshStandardMaterial map={finish()} color="#915136" roughness={.38} />
+          </mesh>
+          <mesh position-y={.577}>
+            <cylinderGeometry args={[.452,.44,.018,24]} />
+            <meshStandardMaterial color={MAT.brass} metalness={.55} />
+          </mesh>
+          <mesh position-y={.32} castShadow>
+            <cylinderGeometry args={[.068,.115,.52,12]} />
+            <meshStandardMaterial map={finish()} color="#512c1c" />
+          </mesh>
+          <mesh position-y={.055} castShadow>
+            <cylinderGeometry args={[.19,.32,.11,16]} />
+            <meshStandardMaterial map={finish()} color="#94552f" />
+          </mesh>
+          {[-1,1].map(s=><group key={s} position={[0,.665,s*.29]}>
+            <mesh><cylinderGeometry args={[.115,.09,.018,16]} /><meshStandardMaterial color={MAT.cream}/></mesh>
+            <mesh position-y={.05}><cylinderGeometry args={[.065,.043,.085,16]} /><meshStandardMaterial color="#e9d1a7"/></mesh>
+            <mesh position-y={.094}><cylinderGeometry args={[.057,.057,.004,16]} /><meshStandardMaterial color="#512619"/></mesh>
+          </group>)}
+        </group>}
+    </group>;
+  }
+
   // Pushable crates stay procedural — GLB remounts were flashing/vanishing on move
   if (prop.pushable) {
     return (
@@ -86,9 +204,37 @@ export function ProceduralProp({
     );
   }
 
+  if(prop.kind==="column" && /veranda/i.test(prop.label))return <group position={[px,0,pz]}>
+    <mesh position-y={1.4} castShadow><cylinderGeometry args={[.118,.16,2.8,12]}/><meshStandardMaterial map={finish()} color="#a6602d"/></mesh>
+    {[.12,.35,2.42,2.67].map(y=><group key={y} position-y={y}>
+      <mesh><cylinderGeometry args={[.206,.21,.21,8]}/><meshStandardMaterial map={finish()} color="#86431e"/></mesh>
+      <mesh position-y={.084}><cylinderGeometry args={[.22,.22,.035,8]}/><meshStandardMaterial color="#cf9241" metalness={.48}/></mesh>
+    </group>)}{highlight}</group>;
+  const saffron=prop.label==="Saffron Lantern";
+  if (role === "streetlamp" || saffron || prop.label==="Oil Lamp Post") return <group position={[px,0,pz]} scale-y={saffron ? .68 : 1}>
+    <mesh position-y={.14} castShadow><cylinderGeometry args={[.105,.19,.28,12]}/><meshStandardMaterial color="#252522"/></mesh>
+    <mesh position-y={1.13} castShadow><cylinderGeometry args={[.035,.069,1.9,12]}/><meshStandardMaterial color="#344041" metalness={.36}/></mesh>
+    {[.29,.45,1.88,2.04,2.49].map((y,i)=><mesh key={y} position-y={y}>
+      <cylinderGeometry args={[i>2?.19:.08,i>2?.17:.08,.048,8]}/><meshStandardMaterial color="#a47a3e" metalness={.38}/>
+    </mesh>)}
+    <mesh position-y={2.27}><cylinderGeometry args={[.18,.13,.42,6]}/>
+      <meshStandardMaterial color={lit?"#ffe8aa":"#79634b"} emissive={lit?(saffron?"#ff6b13":"#ffac3c"):"#000"} emissiveIntensity={1.5}/>
+    </mesh>
+    {Array.from({length:6},(_,i)=><group key={i} rotation-y={i*Math.PI/3}>
+      <mesh position={[0,2.27,.157]} rotation-x={.12}><boxGeometry args={[.02,.46,.024]}/><meshStandardMaterial color="#272c27"/></mesh>
+    </group>)}
+    <mesh position-y={2.63}><coneGeometry args={[.235,.26,6]}/><meshStandardMaterial color={saffron?"#be6827":"#273c39"}/></mesh>
+    <mesh position-y={2.79}><sphereGeometry args={[.055,12,8]}/><meshStandardMaterial color="#d69843" metalness={.45}/></mesh>
+    <mesh position-y={2.84}><torusGeometry args={[.071,.013,6,18]}/><meshStandardMaterial color="#bd883d"/></mesh>
+    {lit && <pointLight position={[0,2.24,0]} intensity={5} distance={6} decay={2} color="#ffb357"/>}
+    {highlight}
+  </group>;
+
+  // Logical bounds have already been rotated by the generator.
+  const localFootprint = prop.rotY%2 ? {w:prop.footprint.d,d:prop.footprint.w} : prop.footprint;
   const mesh = (
     <>
-      <PropMesh kind={prop.kind} footprint={prop.footprint} lit={lit} />
+      <PropMesh kind={prop.kind} footprint={localFootprint} lit={lit} />
       {highlight}
     </>
   );
@@ -97,7 +243,10 @@ export function ProceduralProp({
     prop.kind === "world_pickup" || !!prop.pickupItemId ? <PickupBeacon /> : null;
 
   // Gaslamp house-editor props are mostly .gltf — load both formats
-  if (asset.source !== "procedural" && asset.url && /\.(glb|gltf)($|\?)/i.test(asset.url)) {
+  // Some imported packs label mannequins as pedestals and bedside lamps as writing desks.
+  const mismatch = !["tree","grass","bush","rock","chest","grave","crypt","column","fence","pumpkin","path"].includes(prop.kind)
+    && !(prop.kind==="world_pickup" && /key|scroll|book/i.test(asset.url??""));
+  if (!mismatch && asset.source !== "procedural" && asset.url && !brokenModels.has(asset.url) && /\.(glb|gltf)($|\?)/i.test(asset.url)) {
     return (
       <group ref={groupRef} position={[px, 0, pz]} rotation={[0, rot, 0]}>
         <GlbBoundary
@@ -120,14 +269,15 @@ export function ProceduralProp({
           >
             {pickupMark}
             <group position={[0, pickupMark ? 0.1 : 0, 0]}>
-              <GlbProp url={asset.url} footprint={prop.footprint} role={role} />
+              <GlbProp url={asset.url} footprint={prop.rotY % 2
+                ? { w: prop.footprint.d, d: prop.footprint.w } : prop.footprint} role={role} open={open} />
             </group>
             {highlight}
             {lit && (
               <pointLight
-                position={[0, 1.4, 0]}
-                intensity={1.1}
-                distance={3.2}
+                position={[0, candles ? 0.72 : role === "streetlamp" ? 2.3 : 1.15, 0]}
+                intensity={candles ? 0.48 : role === "streetlamp" ? 1.6 : 1.1}
+                distance={candles ? 1.9 : role === "streetlamp" ? 4.6 : 3.2}
                 decay={2}
                 color="#ff9d3b"
               />
@@ -139,7 +289,10 @@ export function ProceduralProp({
   }
   return (
     <group ref={groupRef} position={[px, 0, pz]} rotation={[0, rot, 0]}>
-      {mesh}
+      <group position-z={prop.kind==="portrait" ? -.39 : prop.kind==="sconce" ? -.22 :
+        prop.kind==="bookshelf" || prop.kind==="cabinet" ? -.15 : 0}>
+        {mesh}
+      </group>
       {pickupMark}
     </group>
   );
@@ -171,6 +324,45 @@ function HighlightRing({ w, d }: { w: number; d: number }) {
   );
 }
 
+export function bookSpines(){
+    const c=document.createElement("canvas");c.width=512;c.height=1024;
+    const ctx=c.getContext("2d")!;
+    ctx.fillStyle="#20120c";ctx.fillRect(0,0,512,1024);
+    let n=117;
+    const r=()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296);
+    for(let row=0;row<5;row++){
+      const y=1018-row*204;
+      for(let x=6;x<485;){
+        const b=19+Math.floor(r()*27),h=115+Math.floor(r()*69);
+        const tone=["#96352c","#34594c","#7f4628","#354457","#5d2326","#ad713d"][Math.floor(r()*6)];
+        const g=ctx.createLinearGradient(x,0,x+b,0);
+        g.addColorStop(0,"#1f130d");g.addColorStop(.2,tone);g.addColorStop(.7,tone);g.addColorStop(1,"#29160f");
+        ctx.fillStyle=g;ctx.fillRect(x,y-h,b,h);
+        ctx.fillStyle="#d1a557";
+        for(const t of [8,14,47,h-16,h-10])ctx.fillRect(x+3,y-h+t,b-6,2);
+        for(let i=0;i<4;i++)ctx.fillRect(x+6,y-h+22+i*5,(b-11)*(.6+r()*.4),2);
+        x+=b+1;
+      }
+    }
+    const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;return tex;
+}
+function Bookcase({width:w}:{width:number}){
+  const texture=useMemo(bookSpines,[]);
+  useEffect(()=>()=>texture.dispose(),[texture]);
+  return <group>
+    <mesh position-y={1.15} castShadow><boxGeometry args={[w,2.3,.43]}/><meshStandardMaterial color="#4a2516"/></mesh>
+    <mesh position={[0,1.16,.218]}><planeGeometry args={[w*.9,2.08]}/><meshStandardMaterial map={texture}/></mesh>
+    {Array.from({length:6},(_,i)=><mesh key={i} position={[0,.12+i*.416,.22]}>
+      <boxGeometry args={[w,.045,.105]}/><meshStandardMaterial color="#88512d"/>
+    </mesh>)}
+    {[-1,1].map(s=><mesh key={s} position={[s*w*.46,1.15,.24]}>
+      <boxGeometry args={[.067,2.22,.1]}/><meshStandardMaterial color="#794229"/>
+    </mesh>)}
+    <mesh position-y={2.3}><boxGeometry args={[w*1.04,.095,.59]}/><meshStandardMaterial color="#713c1f"/></mesh>
+    <mesh position-y={2.235}><boxGeometry args={[w,.026,.57]}/><meshStandardMaterial color={MAT.brass}/></mesh>
+  </group>;
+}
+
 function PropMesh({
   kind,
   footprint,
@@ -189,11 +381,11 @@ function PropMesh({
         <group>
           <mesh position={[0, 0.48, 0]} castShadow>
             <boxGeometry args={[w, 0.1, d]} />
-            <meshStandardMaterial color={MAT.wood} roughness={0.55} />
+            <meshStandardMaterial map={finish()} color="#94552f" roughness={0.55} />
           </mesh>
           <mesh position={[0, 0.38, 0]} castShadow>
             <boxGeometry args={[w * 0.95, 0.12, d * 0.9]} />
-            <meshStandardMaterial color={MAT.woodDark} roughness={0.6} />
+            <meshStandardMaterial map={finish()} color="#512c1c" roughness={0.6} />
           </mesh>
           {[
             [-1, -1],
@@ -203,7 +395,7 @@ function PropMesh({
           ].map(([sx, sz], i) => (
             <mesh key={i} position={[(sx * w) / 2.4, 0.2, (sz * d) / 2.4]} castShadow>
               <boxGeometry args={[0.09, 0.4, 0.09]} />
-              <meshStandardMaterial color={MAT.woodDark} />
+              <meshStandardMaterial map={finish()} color="#512c1c" />
             </mesh>
           ))}
           {/* Ledger + tea set composed on the tabletop (not separate floor props) */}
@@ -243,26 +435,31 @@ function PropMesh({
           {/* Tufted crimson velvet seat */}
           <mesh position={[0, 0.32, 0.02]} castShadow>
             <boxGeometry args={[0.58, 0.12, 0.56]} />
-            <meshStandardMaterial color={MAT.crimson} roughness={0.78} />
+            <meshStandardMaterial map={finish("velvet")} bumpMap={finish("velvet")} bumpScale={.012} color="#a42a40" roughness={0.78} />
           </mesh>
-          {/* High tufted back */}
+          <mesh position={[0,.79,-.257]} castShadow><boxGeometry args={[.65,.92,.112]}/><meshStandardMaterial color="#824525" map={finish()}/></mesh>
+          <mesh position={[0,1.225,-.24]} scale={[.325,.103,.065]}><sphereGeometry args={[1,24,12]}/><meshStandardMaterial color="#884b28" map={finish()}/></mesh>
+          {[-1,1].map(k=><group key={k}>
+            <mesh position={[k*.28,.42,.17]}><cylinderGeometry args={[.036,.045,.26,10]}/><meshStandardMaterial color="#774123" map={finish()}/></mesh>
+            <mesh position={[k*.294,1.26,-.24]}><sphereGeometry args={[.038,12,8]}/><meshStandardMaterial color="#cd9748" metalness={.45}/></mesh>
+          </group>)}
           <mesh position={[0, 0.78, -0.22]} castShadow>
             <boxGeometry args={[0.58, 0.85, 0.12]} />
-            <meshStandardMaterial color={MAT.crimson} roughness={0.75} />
+            <meshStandardMaterial map={finish("velvet")} bumpMap={finish("velvet")} bumpScale={.012} color="#a42a40" roughness={0.75} />
           </mesh>
           {/* Wing / arm rolls */}
           {[-0.28, 0.28].map((x) => (
-            <mesh key={x} position={[x, 0.48, 0]} castShadow>
+            <mesh key={x} position={[x, .53, 0]} rotation-x={Math.PI/2} castShadow>
               <capsuleGeometry args={[0.07, 0.28, 4, 8]} />
-              <meshStandardMaterial color={MAT.crimson} roughness={0.75} />
+              <meshStandardMaterial map={finish("velvet")} bumpMap={finish("velvet")} bumpScale={.012} color="#a42a40" roughness={0.75} />
             </mesh>
           ))}
           {/* Button tufting */}
           {[-0.14, 0, 0.14].map((x) =>
             [0.55, 0.75, 0.95].map((y) => (
               <mesh key={`${x}-${y}`} position={[x, y, -0.15]}>
-                <sphereGeometry args={[0.035, 8, 8]} />
-                <meshStandardMaterial color="#4a0c18" />
+                <sphereGeometry args={[0.016, 8, 8]} />
+                <meshStandardMaterial color="#c59048" metalness={.38} />
               </mesh>
             ))
           )}
@@ -275,7 +472,7 @@ function PropMesh({
           ].map(([sx, sz], i) => (
             <mesh key={i} position={[sx * 0.22, 0.13, sz * 0.2]} castShadow>
               <cylinderGeometry args={[0.035, 0.04, 0.26, 8]} />
-              <meshStandardMaterial color={MAT.woodDark} />
+              <meshStandardMaterial map={finish()} color="#512c1c" />
             </mesh>
           ))}
           <mesh position={[0, 0.62, -0.28]}>
@@ -301,52 +498,24 @@ function PropMesh({
           </mesh>
           <mesh position={[0, 0.05, 0]}>
             <boxGeometry args={[0.85, 0.1, 0.7]} />
-            <meshStandardMaterial color={MAT.woodDark} />
+            <meshStandardMaterial map={finish()} color="#512c1c" />
           </mesh>
         </group>
       );
     case "clock":
       return <GrandfatherClock />;
     case "bookshelf":
-      return (
-        <group>
-          <mesh position={[0, 1.15, 0]} castShadow>
-            <boxGeometry args={[w, 2.3, 0.42]} />
-            <meshStandardMaterial color={MAT.woodDark} roughness={0.55} />
-          </mesh>
-          {[0.35, 0.85, 1.35, 1.85].map((y) => (
-            <mesh key={y} position={[0, y, 0.02]}>
-              <boxGeometry args={[w * 0.92, 0.06, 0.36]} />
-              <meshStandardMaterial color={MAT.wood} />
-            </mesh>
-          ))}
-          {[
-            [-0.35, 0.55, "#6b1c1c"],
-            [-0.15, 0.6, "#1c3a6b"],
-            [0.1, 0.5, "#2a5a2a"],
-            [0.3, 0.58, "#5a3a10"],
-          ].map(([x, h, c], i) => (
-            <mesh key={i} position={[x as number, 1.1, 0.1]} castShadow>
-              <boxGeometry args={[0.14, h as number, 0.22]} />
-              <meshStandardMaterial color={c as string} roughness={0.7} />
-            </mesh>
-          ))}
-          <mesh position={[0, 2.25, 0]}>
-            <boxGeometry args={[w * 1.05, 0.08, 0.48]} />
-            <meshStandardMaterial color={MAT.brass} metalness={0.5} roughness={0.4} />
-          </mesh>
-        </group>
-      );
+      return <Bookcase width={w}/>;
     case "chest":
       return (
         <group>
           <mesh position={[0, 0.28, 0]} castShadow>
             <boxGeometry args={[0.95, 0.52, 0.58]} />
-            <meshStandardMaterial color={MAT.woodDark} roughness={0.65} />
+            <meshStandardMaterial map={finish()} color="#512c1c" roughness={0.65} />
           </mesh>
           <mesh position={[0, 0.58, 0]} castShadow>
             <boxGeometry args={[0.98, 0.14, 0.6]} />
-            <meshStandardMaterial color={MAT.wood} roughness={0.6} />
+            <meshStandardMaterial map={finish()} color="#94552f" roughness={0.6} />
           </mesh>
           {/* Iron binding straps */}
           {[-0.3, 0, 0.3].map((x) => (
@@ -380,9 +549,14 @@ function PropMesh({
     case "alembic":
       return (
         <group>
-          <mesh position={[0, 0.2, 0]} castShadow>
+          <mesh position-y={.1} castShadow><cylinderGeometry args={[.34,.37,.2,16]}/><meshStandardMaterial map={finish()} color="#814827"/></mesh>
+          {[.195,.325,.675].map(y=><mesh key={y} position-y={y} rotation-x={Math.PI/2}>
+            <torusGeometry args={[y<.2 ? .335 : .143,.016,8,28]}/><meshStandardMaterial color="#db9d48" metalness={.4}/></mesh>)}
+          <mesh position-y={.5}><sphereGeometry args={[.205,24,16,0,Math.PI*2,1.48,1.66]}/><meshStandardMaterial color="#17705d" emissive="#10a585"/></mesh>
+          <mesh position-y={.745}><cylinderGeometry args={[.059,.075,.132,14]}/><meshStandardMaterial color="#bb8240" metalness={.42}/></mesh>
+          <mesh position={[0, 0.23, 0]} castShadow>
             <cylinderGeometry args={[0.22, 0.28, 0.15, 12]} />
-            <meshStandardMaterial color={MAT.woodDark} />
+            <meshStandardMaterial map={finish()} color="#512c1c" />
           </mesh>
           <mesh position={[0, 0.5, 0]} castShadow>
             <sphereGeometry args={[0.22, 16, 16]} />
@@ -400,7 +574,7 @@ function PropMesh({
             <cylinderGeometry args={[0.04, 0.05, 0.5, 8]} />
             <meshStandardMaterial color={MAT.brass} metalness={0.85} />
           </mesh>
-          <mesh position={[0.48, 0.4, 0]}>
+          <mesh position={[0.29, 0.325, 0]}>
             <cylinderGeometry args={[0.08, 0.1, 0.25, 10]} />
             <meshStandardMaterial color={MAT.glass} transparent opacity={0.5} emissive="#88ffcc" emissiveIntensity={0.3} />
           </mesh>
@@ -412,12 +586,12 @@ function PropMesh({
         <group>
           <mesh position={[0, 0.95, 0]} castShadow>
             <boxGeometry args={[w, 1.9, 0.5]} />
-            <meshStandardMaterial color={MAT.wood} roughness={0.55} />
+            <meshStandardMaterial map={finish()} color="#94552f" roughness={0.55} />
           </mesh>
           {[0.4, 0.95, 1.5].map((y) => (
             <mesh key={y} position={[0, y, 0.26]}>
               <boxGeometry args={[w * 0.4, 0.35, 0.04]} />
-              <meshStandardMaterial color={MAT.woodDark} />
+              <meshStandardMaterial map={finish()} color="#512c1c" />
             </mesh>
           ))}
           <mesh position={[0.15, 0.95, 0.28]}>
@@ -476,7 +650,7 @@ function PropMesh({
         <group>
           <mesh position={[0, 0.22, 0]} castShadow>
             <boxGeometry args={[0.4, 0.18, 0.4]} />
-            <meshStandardMaterial color={MAT.wood} />
+            <meshStandardMaterial map={finish()} color="#94552f" />
           </mesh>
           <mesh position={[0, 0.38, 0]} castShadow>
             <cylinderGeometry args={[0.14, 0.14, 0.04, 16]} />
@@ -495,7 +669,7 @@ function PropMesh({
           {/* Heavy studded oak planks */}
           <mesh position={[0, 1.2, 0]} castShadow>
             <boxGeometry args={[Math.max(w, 1.4), 2.4, 0.18]} />
-            <meshStandardMaterial color={MAT.woodDark} roughness={0.55} />
+            <meshStandardMaterial map={finish()} color="#512c1c" roughness={0.55} />
           </mesh>
           {[-0.4, -0.15, 0.15, 0.4].map((x) => (
             <mesh key={x} position={[x, 1.2, 0.02]}>
@@ -535,7 +709,7 @@ function PropMesh({
         <group>
           <mesh position={[0, 0.15, 0]}>
             <cylinderGeometry args={[0.18, 0.22, 0.1, 12]} />
-            <meshStandardMaterial color={MAT.woodDark} />
+            <meshStandardMaterial map={finish()} color="#512c1c" />
           </mesh>
           <mesh position={[0, 0.55, 0]}>
             <cylinderGeometry args={[0.035, 0.035, 0.7, 8]} />
@@ -569,7 +743,7 @@ function PropMesh({
             />
           </mesh>
           {lit && (
-            <pointLight position={[0, 1.4, 0]} intensity={1.25} distance={3.4} decay={2} color="#ff8c24" castShadow />
+            <pointLight position={[0, 1.4, 0]} intensity={2.3} distance={3.9} decay={2} color="#ff8c24" castShadow />
           )}
         </group>
       );
@@ -608,7 +782,7 @@ function PropMesh({
             </group>
           ))}
           {lit && (
-            <pointLight position={[0, 1.85, 0.05]} intensity={1.1} distance={3.2} decay={2} color="#ff8c24" castShadow />
+            <pointLight position={[0, 1.85, 0.05]} intensity={2.1} distance={3.6} decay={2} color="#ff8c24" castShadow />
           )}
         </group>
       );
@@ -682,7 +856,7 @@ function PropMesh({
         <group>
           <mesh position={[0, 0.15, 0]}>
             <cylinderGeometry args={[0.15, 0.2, 0.12, 12]} />
-            <meshStandardMaterial color={MAT.woodDark} />
+            <meshStandardMaterial map={finish()} color="#512c1c" />
           </mesh>
           <mesh position={[0, 0.55, 0]} rotation={[0.4, 0.2, 0]} castShadow>
             <cylinderGeometry args={[0.07, 0.09, 0.85, 12]} />
@@ -707,7 +881,7 @@ function PropMesh({
           </mesh>
           <mesh position={[0, 0.2, 0]}>
             <cylinderGeometry args={[0.12, 0.18, 0.2, 10]} />
-            <meshStandardMaterial color={MAT.woodDark} />
+            <meshStandardMaterial map={finish()} color="#512c1c" />
           </mesh>
         </group>
       );
@@ -716,7 +890,7 @@ function PropMesh({
         <group>
           <mesh position={[0, 0.55, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow>
             <cylinderGeometry args={[0.35, 0.35, 0.12, 28]} />
-            <meshStandardMaterial color={MAT.wood} />
+            <meshStandardMaterial map={finish()} color="#94552f" />
           </mesh>
           <mesh position={[0, 0.55, 0.08]} rotation={[Math.PI / 2, 0, 0]}>
             <cylinderGeometry args={[0.25, 0.25, 0.08, 28]} />
@@ -749,7 +923,7 @@ function PropMesh({
         <group>
           <mesh position={[0, 0.9, 0]} castShadow>
             <cylinderGeometry args={[0.04, 0.06, 1.8, 8]} />
-            <meshStandardMaterial color={MAT.woodDark} />
+            <meshStandardMaterial map={finish()} color="#512c1c" />
           </mesh>
           <mesh position={[0, 0.05, 0]}>
             <cylinderGeometry args={[0.22, 0.22, 0.06, 12]} />
@@ -803,7 +977,7 @@ function PropMesh({
               </mesh>
             </group>
           ))}
-          {lit && <pointLight position={[0, 0.42, 0]} intensity={1.0} distance={3.0} decay={2} color="#ff9d3b" />}
+          {lit && <pointLight position={[0, 0.42, 0]} intensity={.85} distance={2.45} decay={2} color="#ff9d3b" />}
         </group>
       );
     case "globe":
@@ -812,7 +986,7 @@ function PropMesh({
           {/* Small side table */}
           <mesh position={[0, 0.42, 0]} castShadow>
             <cylinderGeometry args={[0.28, 0.3, 0.06, 12]} />
-            <meshStandardMaterial color={MAT.wood} roughness={0.55} />
+            <meshStandardMaterial map={finish()} color="#94552f" roughness={0.55} />
           </mesh>
           {[
             [-0.18, -0.18],
@@ -822,7 +996,7 @@ function PropMesh({
           ].map(([x, z], i) => (
             <mesh key={i} position={[x, 0.2, z]} castShadow>
               <cylinderGeometry args={[0.03, 0.03, 0.4, 6]} />
-              <meshStandardMaterial color={MAT.woodDark} />
+              <meshStandardMaterial map={finish()} color="#512c1c" />
             </mesh>
           ))}
           {/* Brass globe */}
@@ -912,7 +1086,7 @@ function PropMesh({
         <group>
           <mesh position={[0, 0.7, 0]} castShadow>
             <boxGeometry args={[0.7, 1.2, 0.45]} />
-            <meshStandardMaterial color={MAT.woodDark} />
+            <meshStandardMaterial map={finish()} color="#512c1c" />
           </mesh>
           <mesh position={[0, 0.85, 0.2]}>
             <boxGeometry args={[0.55, 0.7, 0.04]} />
@@ -925,7 +1099,7 @@ function PropMesh({
         <group>
           <mesh position={[0, 0.45, 0]} castShadow>
             <boxGeometry args={[w, 0.12, d]} />
-            <meshStandardMaterial color={MAT.wood} />
+            <meshStandardMaterial map={finish()} color="#94552f" />
           </mesh>
           {[
             [-1, -1],
@@ -935,7 +1109,7 @@ function PropMesh({
           ].map(([sx, sz], i) => (
             <mesh key={i} position={[(sx * w) / 2.5, 0.2, (sz * d) / 2.5]} castShadow>
               <boxGeometry args={[0.1, 0.4, 0.1]} />
-              <meshStandardMaterial color={MAT.woodDark} />
+              <meshStandardMaterial map={finish()} color="#512c1c" />
             </mesh>
           ))}
           <mesh position={[0.2, 0.55, 0]}>
@@ -945,30 +1119,24 @@ function PropMesh({
         </group>
       );
     case "gear_panel":
-      return (
-        <group>
-          <mesh position={[0, 0.7, 0]} castShadow>
-            <boxGeometry args={[0.7, 1.2, 0.2]} />
-            <meshStandardMaterial color={MAT.iron} metalness={0.55} />
-          </mesh>
-          {[0.4, 0.7, 1.0].map((y, i) => (
-            <mesh key={i} position={[0, y, 0.12]} castShadow>
-              <cylinderGeometry args={[0.12, 0.12, 0.08, 12]} />
-              <meshStandardMaterial color={MAT.brass} metalness={0.85} />
-            </mesh>
-          ))}
-        </group>
-      );
+      return <group>
+        <mesh position-y={.66} castShadow><boxGeometry args={[.76,1.32,.23]}/><meshStandardMaterial map={finish()} color="#734127"/></mesh>
+        <mesh position={[0,.72,.117]}><boxGeometry args={[.66,1.06,.025]}/><meshStandardMaterial color="#243133"/></mesh>
+        {[.12,1.29].map(y=><mesh key={y} position-y={y}><boxGeometry args={[.81,.052,.3]}/><meshStandardMaterial color="#cf964c" metalness={.46}/></mesh>)}
+        <group position={[-.078,.48,.14]}><Wheel teeth={20} speed={.12}/></group>
+        <group position={[.106,.78,.14]}><Wheel teeth={12} speed={-.2}/></group>
+        <group position={[-.094,1.014,.14]}><Wheel teeth={16} speed={.15}/></group>
+      </group>;
     case "candle_bank":
       return (
         <group>
           <mesh position={[0, 1.15, -0.05]} castShadow>
             <boxGeometry args={[Math.min(w, 1.4), 0.1, 0.18]} />
-            <meshStandardMaterial color={MAT.woodDark} />
+            <meshStandardMaterial map={finish()} color="#512c1c" />
           </mesh>
           <mesh position={[0, 0.7, -0.08]} castShadow>
             <boxGeometry args={[0.08, 0.9, 0.08]} />
-            <meshStandardMaterial color={MAT.wood} />
+            <meshStandardMaterial map={finish()} color="#94552f" />
           </mesh>
           {[-0.4, -0.14, 0.14, 0.4].map((x, i) => (
             <group key={i} position={[x, 1.28, -0.05]}>
@@ -986,7 +1154,7 @@ function PropMesh({
               </mesh>
             </group>
           ))}
-          {lit && <pointLight position={[0, 1.4, 0]} intensity={1.15} distance={3.4} decay={2} color="#ff9d3b" />}
+          {lit && <pointLight position={[0, 1.4, 0]} intensity={1.3} distance={2.85} decay={2} color="#ff9d3b" />}
         </group>
       );
     case "compass_dial":
@@ -994,7 +1162,7 @@ function PropMesh({
         <group>
           <mesh position={[0, 0.9, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow>
             <cylinderGeometry args={[0.35, 0.35, 0.08, 28]} />
-            <meshStandardMaterial color={MAT.wood} />
+            <meshStandardMaterial map={finish()} color="#94552f" />
           </mesh>
           <mesh position={[0, 0.9, 0.05]} rotation={[Math.PI / 2, 0, 0]}>
             <cylinderGeometry args={[0.28, 0.28, 0.04, 28]} />
@@ -1032,7 +1200,7 @@ function PropMesh({
         <group>
           <mesh position={[0, 0.22, 0]} castShadow>
             <boxGeometry args={[0.38, 0.28, 0.3]} />
-            <meshStandardMaterial color="#8a6a3a" roughness={0.75} />
+            <meshStandardMaterial map={finish()} color="#aa7849" roughness={0.75} />
           </mesh>
           <mesh position={[0, 0.37, 0]}>
             <boxGeometry args={[0.4, 0.04, 0.08]} />
@@ -1076,19 +1244,7 @@ function PropMesh({
           ))}
         </group>
       );
-    case "bust":
-      return (
-        <group>
-          <mesh position={[0, 0.15, 0]} castShadow>
-            <cylinderGeometry args={[0.16, 0.2, 0.2, 12]} />
-            <meshStandardMaterial color="#d0c8ba" />
-          </mesh>
-          <mesh position={[0, 0.45, 0]} castShadow>
-            <sphereGeometry args={[0.14, 12, 12]} />
-            <meshStandardMaterial color="#e8e0d4" roughness={0.5} />
-          </mesh>
-        </group>
-      );
+    case "bust": return <Ancestor/>;
     case "world_pickup":
       return (
         <group>
@@ -1110,7 +1266,7 @@ function PropMesh({
       return (
         <mesh position={[0, 0.35, 0]} castShadow>
           <boxGeometry args={[0.5, 0.7, 0.5]} />
-          <meshStandardMaterial color={MAT.wood} />
+          <meshStandardMaterial map={finish()} color="#94552f" />
         </mesh>
       );
   }
@@ -1128,7 +1284,7 @@ function GrandfatherClock() {
     <group>
       <mesh position={[0, 1.05, 0]} castShadow>
         <boxGeometry args={[0.5, 2.1, 0.38]} />
-        <meshStandardMaterial color={MAT.woodDark} roughness={0.5} />
+        <meshStandardMaterial map={finish()} color="#512c1c" roughness={0.5} />
       </mesh>
       <mesh position={[0, 1.65, 0.2]}>
         <circleGeometry args={[0.18, 28]} />
@@ -1146,7 +1302,7 @@ function GrandfatherClock() {
       </group>
       <mesh position={[0, 0.12, 0]}>
         <boxGeometry args={[0.6, 0.2, 0.45]} />
-        <meshStandardMaterial color={MAT.wood} />
+        <meshStandardMaterial map={finish()} color="#94552f" />
       </mesh>
       <mesh position={[0, 2.15, 0]}>
         <boxGeometry args={[0.55, 0.12, 0.42]} />
@@ -1159,9 +1315,11 @@ function GrandfatherClock() {
 function RoaringFireplace({ w }: { w: number }) {
   const flame = useRef<THREE.Mesh>(null);
   const flame2 = useRef<THREE.Mesh>(null);
+  const firelight = useRef<THREE.PointLight>(null);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
     if (flame.current) flame.current.scale.set(1, 0.85 + Math.sin(t * 11) * 0.22, 1);
+    if (firelight.current) firelight.current.intensity = 3.8 + .33*Math.sin(t*11) + .19*Math.sin(t*14+1);
     if (flame2.current) flame2.current.scale.set(1, 0.9 + Math.sin(t * 14 + 1) * 0.18, 1);
   });
   const bw = Math.max(w, 1.6);
@@ -1174,21 +1332,21 @@ function RoaringFireplace({ w }: { w: number }) {
       </mesh>
       <mesh position={[0, 0.9, 0.08]} castShadow>
         <boxGeometry args={[bw * 1.02, 1.85, 0.12]} />
-        <meshStandardMaterial color={MAT.woodDark} roughness={0.55} />
+        <meshStandardMaterial map={finish()} color="#512c1c" roughness={0.55} />
       </mesh>
       {/* Carved oak mantel */}
       <mesh position={[0, 1.78, 0.08]} castShadow>
         <boxGeometry args={[bw * 1.18, 0.16, 0.58]} />
-        <meshStandardMaterial color={MAT.woodDark} roughness={0.5} />
+        <meshStandardMaterial map={finish()} color="#512c1c" roughness={0.5} />
       </mesh>
       <mesh position={[0, 1.6, 0.12]} castShadow>
         <boxGeometry args={[bw * 1.08, 0.22, 0.22]} />
-        <meshStandardMaterial color={MAT.wood} roughness={0.48} />
+        <meshStandardMaterial map={finish()} color="#94552f" roughness={0.48} />
       </mesh>
       {/* Mantel clock + brass candlesticks */}
       <mesh position={[0, 1.95, 0.15]} castShadow>
         <boxGeometry args={[0.18, 0.22, 0.12]} />
-        <meshStandardMaterial color={MAT.woodDark} />
+        <meshStandardMaterial map={finish()} color="#512c1c" />
       </mesh>
       <mesh position={[0, 2.1, 0.15]}>
         <sphereGeometry args={[0.06, 10, 10]} />
@@ -1244,11 +1402,83 @@ function RoaringFireplace({ w }: { w: number }) {
         <coneGeometry args={[0.1, 0.32, 6]} />
         <meshStandardMaterial color="#ffcc44" emissive="#ffaa00" emissiveIntensity={1.8} toneMapped={false} />
       </mesh>
-      <pointLight position={[0, 0.6, 0.4]} intensity={1.45} distance={5} decay={2} color={MAT.hearth} castShadow />
+      <pointLight ref={firelight} position={[0, .65, .52]} intensity={3.8} distance={5} decay={2} color="#ff873d" castShadow />
       <mesh position={[0, 0.04, 0.3]} receiveShadow>
         <boxGeometry args={[bw * 0.72, 0.08, 0.42]} />
         <meshStandardMaterial color="#3a3430" roughness={0.9} />
       </mesh>
     </group>
   );
+}
+
+// Shared relief maps, generated once on first use.
+const finishes = new Map<string,THREE.CanvasTexture>();
+function finish(kind="walnut"){
+  const cached=finishes.get(kind);
+  if(cached)return cached;
+  const c=document.createElement("canvas");c.width=c.height=256;
+  const ctx=c.getContext("2d")!, img=ctx.createImageData(256,256);
+  let seed=76;
+  const sin=Math.sin;
+  for(let y=0;y<256;y++)for(let x=0;x<256;x++){
+    const u=x*Math.PI/128,v=y*Math.PI/128;
+    const n=(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296;
+    const g=v*8+sin(u+sin(v*2))+.4*sin(u*3+v*2);
+    const seam=(a:number)=>Math.pow(Math.abs(Math.cos(a)),32);
+    const b=kind==="stone"?229-56*seam(u+2*v+sin(v*3)+.2*sin(7*u+5*v)+n*.12):
+      kind==="velvet"?218-75*(seam(2*u+3*v)+seam(2*u-3*v))+22*sin(2*u+3*v)*sin(2*u-3*v):
+      203+22*sin(g)+13*sin(g*5)-44*seam(g*2);
+    const i=(y*256+x)*4;
+    img.data[i]=img.data[i+1]=img.data[i+2]=b+24*n;img.data[i+3]=255;
+  }
+  ctx.putImageData(img,0,0);
+  const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;
+  finishes.set(kind,map);return map;
+}
+
+function Wheel({teeth,speed}:{teeth:number,speed:number}){
+  const ref=useRef<THREE.Mesh>(null);
+  useFrame(({clock})=>{if(ref.current)ref.current.rotation.z=clock.elapsedTime*speed});
+  const shape=useMemo(()=>{
+    const s=new THREE.Shape();
+    const r=teeth*.011;
+    for(let i=0;i<teeth*4;i++){
+      const a=i*Math.PI/(2*teeth),d=r+(i%4<2 ? .014 : -.014);
+      const x=Math.cos(a)*d,y=Math.sin(a)*d;
+      if(i)s.lineTo(x,y);else s.moveTo(x,y);
+    }
+    s.closePath();
+    for(let i=0;i<6;i++){
+      const hole=new THREE.Path(),a=i*Math.PI/3;
+      hole.absarc(.54*r*Math.cos(a),.54*r*Math.sin(a),.195*r,0,Math.PI*2,true);
+      s.holes.push(hole);
+    }
+    return s;
+  },[teeth]);
+  return <group>
+    <mesh ref={ref}><extrudeGeometry args={[shape,{depth:.032,bevelEnabled:false,curveSegments:5}]}/>
+      <meshStandardMaterial color={speed>0?"#e7ac54":"#ba6b3d"} metalness={.42} roughness={.35}/></mesh>
+    <mesh position-z={.04}><sphereGeometry args={[.031,10,8]}/><meshStandardMaterial color="#efd18d" metalness={.4}/></mesh>
+  </group>
+}
+
+function Ancestor(){
+  const stone=<meshStandardMaterial map={finish("stone")} color="#f1e6d5" roughness={.46}/>;
+  return <group>
+    <mesh position-y={.27}><cylinderGeometry args={[.18,.235,.54,8]}/><meshStandardMaterial map={finish()} color="#6a3921"/></mesh>
+    {[.045,.52].map(y=><mesh key={y} position-y={y}><cylinderGeometry args={[.25,.26,.085,8]}/>{stone}</mesh>)}
+    <mesh position-y={.63}><cylinderGeometry args={[.18,.12,.16,20]}/>{stone}</mesh>
+    <mesh position-y={.79} scale={[.32,.15,.17]}><sphereGeometry/>{stone}</mesh>
+    <mesh position-y={.94}><cylinderGeometry args={[.086,.13,.26,16]}/>{stone}</mesh>
+    <group position-y={1.12} rotation-y={-.29}>
+      {[[0,0,0,.133,.175,.14],[0,-.076,.055,.106,.108,.105],[0,.075,-.035,.15,.13,.15],
+        [0,-.026,.151,.027,.054,.035],[0,-.096,.154,.043,.009,.01]].map(([x,y,z,a,b,c],i)=>
+        <mesh key={i} position={[x,y,z]} scale={[a,b,c]}><sphereGeometry args={[1,16,12]}/>{stone}</mesh>)}
+      {[-1,1].map(k=><group key={k}>
+        <mesh position={[k*.054,.019,.128]} scale={[.048,.016,.022]} rotation-z={k*.15}><sphereGeometry args={[1,12,8]}/>{stone}</mesh>
+        <mesh position={[k*.053,-.006,.129]} scale={[.027,.01,.012]}><sphereGeometry args={[1,10,6]}/><meshStandardMaterial color="#998e81"/></mesh>
+        <mesh position={[k*.13,-.02,0]} scale={[.026,.048,.027]}><sphereGeometry args={[1,10,8]}/>{stone}</mesh>
+      </group>)}
+    </group>
+  </group>
 }

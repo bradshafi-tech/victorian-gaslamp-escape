@@ -206,6 +206,12 @@ function solvePuzzle(state: RoomRuntimeState, puzzle: PuzzleState) {
       }
     }
   }
+  if (puzzle.id === "ward_register") {
+    return { ok: true, message: "A hidden drawer slides out. Nell’s register records a nightly delivery of lamp oil, paid for by the missing porter." };
+  }
+  if (puzzle.id === "ward_receipts") {
+    return { ok: true, message: "A letter lies under the velvet. ‘I spent my wages keeping the infirmary lamps alight. Forgive me, Nell.’" };
+  }
   return { ok: true, message: "Solved!" };
 }
 
@@ -525,7 +531,7 @@ export function applyPuzzleInput(
       if (p.kind === "exit_door") return false;
       if (p.kind === "inspect_clue") return false;
       if ((p.minPlayers ?? 1) >= 2) return false;
-      if (p.id === "red_herring") return false;
+      if (p.id === "red_herring" || p.id === "ward_receipts" || p.id === "ward_register") return false;
       return true;
     });
     const blocking = required.filter((p) => !p.solved);
