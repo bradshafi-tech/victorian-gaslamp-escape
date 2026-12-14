@@ -29,7 +29,24 @@ async function ready() {
 }
 try{
   await page.goto("http://127.0.0.1:5174");
-  await page.waitForSelector(".cta-primary",{timeout:45000});
+  await page.getByText("Continue as guest",{exact:false}).waitFor({timeout:45000});
+  await capture("entry");
+  await page.getByText("Continue as guest",{exact:false}).click();
+  await page.waitForTimeout(1800);
+  await capture("menu");
+  for(const [width,height] of [[980,944],[390,844],[844,390],[1180,720]]){
+    await page.setViewportSize({width,height});
+    for(const label of ["Character","Difficulty","Maps","Multiplayer","Options"]){
+      await page.locator(".folio button").filter({hasText:label}).first().click({timeout:5000});
+      await page.waitForTimeout(230);
+      assert(await page.locator(".folio button").evaluateAll(bs=>bs.every(b=>{
+        const r=b.getBoundingClientRect();return r.bottom<=innerHeight&&r.top>=0&&r.left>=0&&r.right<=innerWidth
+      })),label+" "+width);
+      if(label==="Maps")await page.getByText("Misty Forest",{exact:true}).last().click();
+      else if(label==="Difficulty")await page.locator(".folio button").filter({hasText:"Apprentice"}).click();
+      else await page.locator(".folio button").filter({hasText:"Back"}).click();
+    }
+  }
   await page.evaluate(async()=>{
     window.game=(await import("/src/state/gameStore.ts")).useGame;
     window.view=(await import("/src/game/viewBridge.ts")).viewBridge;
