@@ -101,3 +101,112 @@ export function dressWalls(l:Layout) {
     }
   }
 }
+
+const shoveIgnore = new Set(["pressure_plate", "rug", "path", "grass", "sconce"]);
+
+/** True when a tile is solid for crate shoving (mirrors roomLogic.tileBlocked). */
+function solidTile(
+  l: Layout,
+  x: number,
+  z: number,
+  ignoreId?: string
+): boolean {
+  const { width: w, depth: d, walkMask, props } = l;
+  if (x < 0 || z < 0 || x >= w || z >= d) return true;
+  if (walkMask && !walkMask[z]?.[x]) return true;
+  for (const p of props) {
+    if (p.id === ignoreId || p.taken) continue;
+    if (p.blocked === false || p.clutter) continue;
+    if (shoveIgnore.has(p.kind)) continue;
+    for (const t of footprintTiles(p.x, p.z, p.footprint)) {
+      if (t.x === x && t.z === z) return true;
+    }
+  }
+  return false;
+}
+
+function floorTile(l: Layout, x: number, z: number): boolean {
+  const { width: w, depth: d, walkMask } = l;
+  return x >= 0 && z >= 0 && x < w && z < d && (!walkMask || !!walkMask[z]?.[x]);
+}
+
+/** Cardinal neighbors are all walkable floor — never flush against a wall. */
+function awayFromWalls(l: Layout, x: number, z: number): boolean {
+  return directions.every(([dx, dz]) => floorTile(l, x + dx, z + dz));
+}
+
+/** How many cardinal directions the crate can shove into. */
+function freeShoveDirs(l: Layout, x: number, z: number, ignoreId: string): number {
+  return directions.filter(([dx, dz]) => !solidTile(l, x + dx, z + dz, ignoreId)).length;
+}
+
+/**
+ * Relocate pushables so they never sit against walls or other solids, and always
+ * have at least one free shove direction (prefer a full open ring).
+ */
+export function settlePushables(l: Layout): void {
+  const { width: w, depth: d, props, spawn } = l;
+  const pushables = props.filter((p) => p.pushable);
+  if (!pushables.length) return;
+
+  const plateTiles = new Set(
+    props
+      .filter((p) => p.kind === "pressure_plate" || p.id.includes("push_crate_plate"))
+      .map((p) => `${p.x},${p.z}`)
+  );
+
+  for (const crate of pushables) {
+    const id = crate.id;
+    const good =
+      awayFromWalls(l, crate.x, crate.z) &&
+      freeShoveDirs(l, crate.x, crate.z, id) === 4 &&
+      !solidTile(l, crate.x, crate.z, id);
+    if (good) continue;
+
+    let best: Vec2 | undefined;
+    let bestScore = -Infinity;
+    for (let z = 0; z < d; z++) {
+      for (let x = 0; x < w; x++) {
+        if (!floorTile(l, x, z)) continue;
+        if (solidTile(l, x, z, id)) continue;
+        if (x === spawn.x && z === spawn.z) continue;
+        if (!awayFromWalls(l, x, z)) continue;
+        const free = freeShoveDirs(l, x, z, id);
+        if (free < 1) continue;
+        const onPlate = plateTiles.has(`${x},${z}`);
+        const score =
+          free * 100 +
+          (free === 4 ? 500 : 0) +
+          (onPlate ? -1000 : 0) -
+          Math.hypot(x - crate.x, z - crate.z) * 2;
+        if (score > bestScore) {
+          bestScore = score;
+          best = { x, z };
+        }
+      }
+    }
+
+    // Fallback: max free shove dirs even if one side is a wall (still movable).
+    if (!best) {
+      for (let z = 0; z < d; z++) {
+        for (let x = 0; x < w; x++) {
+          if (!floorTile(l, x, z) || solidTile(l, x, z, id)) continue;
+          if (x === spawn.x && z === spawn.z) continue;
+          const free = freeShoveDirs(l, x, z, id);
+          if (free < 1) continue;
+          const onPlate = plateTiles.has(`${x},${z}`);
+          const score = free * 100 + (onPlate ? -1000 : 0) - Math.hypot(x - crate.x, z - crate.z);
+          if (score > bestScore) {
+            bestScore = score;
+            best = { x, z };
+          }
+        }
+      }
+    }
+
+    if (best) {
+      crate.x = best.x;
+      crate.z = best.z;
+    }
+  }
+}

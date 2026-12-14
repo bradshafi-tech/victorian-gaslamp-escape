@@ -1,4 +1,4 @@
-import { settleRoom, dressWalls } from "./settleRoom";
+import { settleRoom, dressWalls, settlePushables } from "./settleRoom";
 import { furnishParlour } from "./parlour";
 import { mulberry32, pickSeed } from "./mulberry32";
 import { carveFloorplan, carveTestKitchenFloorplan } from "./floorplan";
@@ -971,12 +971,36 @@ export function generateRoom(themeOrOpts?: RoomTheme | GenerateOpts, seedArg?: n
         wall: true,
       });
     } else {
+      const isPush = pz.kind === "push_crate";
+      // Pushables need an open shove ring — prefer spacious interior tiles, never the wall rim.
+      const shoveSpots = isPush
+        ? openTiles.filter((t) => {
+            const dirs = [
+              [0, 1],
+              [1, 0],
+              [0, -1],
+              [-1, 0],
+            ] as const;
+            return dirs.every(([dx, dz]) => {
+              const x = t.x + dx;
+              const z = t.z + dz;
+              if (x < 0 || z < 0 || x >= width || z >= depth) return false;
+              if (mask && !mask[z]?.[x]) return false;
+              return !occ.reserved.has(`${x},${z}`);
+            });
+          })
+        : [];
+      const centerTiles = openTiles.filter((t) => isCenterZone(t.x, t.z, width, depth));
       const rim = testKitchen
         ? kitchenSpot()
-        : perimeterTiles[Math.floor(rand() * Math.max(1, perimeterTiles.length))] ?? { x: 1, z: 1 };
+        : isPush
+          ? shoveSpots[Math.floor(rand() * Math.max(1, shoveSpots.length))] ??
+            centerTiles[Math.floor(rand() * Math.max(1, centerTiles.length))] ??
+            openTiles[Math.floor(rand() * Math.max(1, openTiles.length))] ?? { x: 2, z: 2 }
+          : perimeterTiles[Math.floor(rand() * Math.max(1, perimeterTiles.length))] ?? { x: 1, z: 1 };
       const fixedId =
         pz.id === "push_crate" ? "push_crate_prop" : pz.id === "emote_rite" ? "emote_bust" : nextId(spec.kind);
-      placeDecor(
+      const placed = placeDecor(
         occ,
         {
           id: fixedId,
@@ -987,12 +1011,25 @@ export function generateRoom(themeOrOpts?: RoomTheme | GenerateOpts, seedArg?: n
           interactive: true,
           puzzleId: pz.id,
           assetRole: spec.assetRole,
-          pushable: pz.kind === "push_crate",
-          blocked: pz.kind === "push_crate" ? true : undefined,
+          pushable: isPush,
+          blocked: isPush ? true : undefined,
         },
         rim,
         !testKitchen
       );
+      // Hold a one-tile shove ring so later décor cannot box the crate in.
+      if (isPush && placed) {
+        for (const [dx, dz] of [
+          [0, 1],
+          [1, 0],
+          [0, -1],
+          [-1, 0],
+        ] as const) {
+          const x = placed.x + dx;
+          const z = placed.z + dz;
+          if (x >= 0 && z >= 0 && x < width && z < depth) occ.reserved.add(`${x},${z}`);
+        }
+      }
     }
   }
 
@@ -1468,6 +1505,7 @@ export function generateRoom(themeOrOpts?: RoomTheme | GenerateOpts, seedArg?: n
 
   const finalPlan = { props, width, depth, spawn, walkMask: mask };
   if (!exterior && !testKitchen) dressWalls(finalPlan);
+  settlePushables(finalPlan);
   spawn = settleRoom(finalPlan);
 
   // Mission keep — clue mission stays if any clue* present
