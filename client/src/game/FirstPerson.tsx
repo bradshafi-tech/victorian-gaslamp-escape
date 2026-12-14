@@ -71,13 +71,39 @@ export function FirstPerson() {
     keys: new Set<string>(), pitch: -.16, next: 0, ray: new THREE.Raycaster(),
     center: new THREE.Vector2(), drag: false,
   }), []);
+  const roomKey=useGame(s=>s.state?.layout.seedKey);
   useEffect(() => {
     const game = useGame.getState();
     const me = game.state?.players[game.localPlayerId];
     const layout = game.state?.layout;
     heading = me && layout ? Math.atan2(me.x+.5-layout.width/2, me.z+.5-layout.depth/2) : 0;
+    if(me && layout){
+      const {width,depth,walkMask,props}=layout;
+      const occupied=new Set<number>();
+      for(const p of props){
+        if(["rug","grass","path","pressure_plate"].includes(p.kind))continue;
+        for(let i=0;i<p.footprint.w;i++)for(let j=0;j<p.footprint.d;j++)
+          occupied.add((p.z+j)*width+p.x+i);
+      }
+      const distance=(a:number)=>{
+        for(let r=.25;r<7;r+=.25){
+          const x=Math.floor(me.x+.5-Math.sin(a)*r),z=Math.floor(me.z+.5-Math.cos(a)*r);
+          if(x<0||z<0||x>=width||z>=depth||(walkMask&&!walkMask[z]?.[x])||occupied.has(z*width+x))return r;
+        }
+        return 7;
+      };
+      const center=heading;
+      let best=-Infinity;
+      for(let i=-16;i<16;i++){
+        const a=center+i*Math.PI/16;
+        const score=distance(a)+Math.min(distance(a-.46),distance(a+.46))*1.6+
+          Math.min(distance(a-.8),distance(a+.8))-.14*Math.abs(i);
+        if(score>best){best=score;heading=a;}
+      }
+      controls.pitch=-.16;
+    }
     set({ camera: cam });
-  }, [cam, set]);
+  }, [cam, set, roomKey, controls]);
   useEffect(() => {
     cam.aspect = size.width / Math.max(1, size.height);
     cam.fov = fov;

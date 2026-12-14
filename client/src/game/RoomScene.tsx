@@ -6,7 +6,7 @@ import { Html } from "@react-three/drei";
 import { yawToward, type PropDef, type RoomRuntimeState } from "@victorian/shared";
 import { useGame } from "../state/gameStore";
 import { IsoCameraControls } from "./IsoCamera";
-import { ProceduralProp } from "./procedural/Furniture";
+import { ProceduralProp, bookSpines } from "./procedural/Furniture";
 import { VictorianAvatar } from "./procedural/Character";
 import { FirstPerson, useView } from "./FirstPerson";
 import { viewBridge } from "./viewBridge";
@@ -408,7 +408,10 @@ function RoomShell({layout}:{layout:Layout}) {
   const brick=useMemo(masonry,[]);
   useEffect(()=>()=>{paper.dispose();},[paper]);
   useEffect(()=>()=>{wood.dispose();brick.dispose();},[wood,brick]);
-  const {walls,cut,posts,bars,lights,windows}=useMemo(()=>{
+  const books=useMemo(()=>theme==="library_vault"?bookSpines():undefined,[theme]);
+  useEffect(()=>()=>books?.dispose(),[books]);
+  const {walls,cut,posts,bars,lights,windows,stacks}=useMemo(()=>{
+    const stacks:Edge[]=[];
     const walls:Edge[]=[],cut:Edge[]=[],posts:Edge[]=[],bars:Edge[]=[],lights:Edge[]=[],windows:Edge[]=[];
     const angle=corner*Math.PI/2+Math.PI/4;
     const floor=(x:number,z:number)=>x>=0&&x<w&&z>=0&&z<d&&(!mask||mask[z]?.[x]);
@@ -426,11 +429,13 @@ function RoomShell({layout}:{layout:Layout}) {
           if(along%3===0)posts.push(m);
         }
         if(along%5===2)lights.push(m.clone().multiply(new THREE.Matrix4().makeTranslation(0,0,-.13)));
+        else if(books && along%5!==0 && !layout.props.some(p=>x>=p.x&&x<p.x+p.footprint.w&&z>=p.z&&z<p.z+p.footprint.d))
+          stacks.push(m.clone().multiply(new THREE.Matrix4().makeTranslation(0,0,-.09)));
         else if(!stone && along%5===0)windows.push(m.clone().multiply(new THREE.Matrix4().makeTranslation(0,0,-.052)));
       }
     }
-    return {walls,cut,posts,bars,lights,windows};
-  },[w,d,mask,corner,first,stone,outside]);
+    return {walls,cut,posts,bars,lights,windows,stacks};
+  },[w,d,mask,corner,first,stone,outside,books,layout.props]);
   return <>
     <InstancedFloor layout={layout} mask={mask} surfaces={surfaces} />
     <group userData={{barrier:true}}>
@@ -457,6 +462,11 @@ function RoomShell({layout}:{layout:Layout}) {
         <Band edges={walls} y={3.11} h={.19} depth={.23} color="#724029"/>
         <Band edges={walls} y={2.995} h={.039} depth={.25} color="#d7a15a"/>
         <Band edges={walls} y={2.87} h={.036} depth={.13} color="#af824c"/>
+        {books && <>
+          <Band edges={stacks} y={1.7} h={2.26} depth={.14} color="#432219"/>
+          <Band edges={stacks} y={1.7} h={2.1} span={.91} depth={.15} map={books}/>
+          {Array.from({length:6},(_,i)=><Band key={i} edges={stacks} y={.65+i*.42} h={.047} depth={.21} color="#805034"/>)}
+        </>}
         <Band edges={windows} y={1.94} h={1.75} span={.88} depth={.048} color="#41231a"/>
         <Band edges={windows} y={1.94} h={1.58} span={.74} depth={.061} color="#6b95aa" glow="#40586f"/>
         <Band edges={windows} y={1.94} h={1.61} span={.042} depth={.084} color="#3b261d"/>

@@ -315,8 +315,7 @@ function HighlightRing({ w, d }: { w: number; d: number }) {
   );
 }
 
-function Bookcase({width:w}:{width:number}){
-  const texture=useMemo(()=>{
+export function bookSpines(){
     const c=document.createElement("canvas");c.width=512;c.height=1024;
     const ctx=c.getContext("2d")!;
     ctx.fillStyle="#20120c";ctx.fillRect(0,0,512,1024);
@@ -337,7 +336,9 @@ function Bookcase({width:w}:{width:number}){
       }
     }
     const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;return tex;
-  },[]);
+}
+function Bookcase({width:w}:{width:number}){
+  const texture=useMemo(bookSpines,[]);
   useEffect(()=>()=>texture.dispose(),[texture]);
   return <group>
     <mesh position-y={1.15} castShadow><boxGeometry args={[w,2.3,.43]}/><meshStandardMaterial color="#4a2516"/></mesh>

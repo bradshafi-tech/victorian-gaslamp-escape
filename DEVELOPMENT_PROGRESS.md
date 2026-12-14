@@ -2,6 +2,10 @@
 
 Work is isolated on `feature/escape-lantern-view` in [draft PR 1](https://github.com/bradshafi-tech/victorian-gaslamp-escape/pull/1), based on `541c1a4`. No deployment or database changes. The MMORPG remains untouched.
 
+## December room pass
+
+The final layout pass fits movable ambient furniture to wall runs and selects a clear connected start. First person scores the opening sight lines on room change. Inspect the full perimeter in V and rotate the cutaway to check visibility. Library stacks, damask, timber, stone, floorboards and ground textures use generated canvas maps. The browser review includes woodland, crypt, library and apothecary views. Run the layout regression with `node --import ./scripts/node-ts.mjs scripts/check-parlour.mjs`.
+
 ## Try the room
 
 Run `npm ci`, then `npm run dev`. Use the Vite URL on port 5174. Solo needs no login. The deterministic review route uses counting_house, apprentice, seed 99. The browser test calls startSolo with those arguments directly.
@@ -15,7 +19,7 @@ Run `npm ci`, then `npm run dev`. Use the Vite URL on port 5174. Solo needs no l
 
 Sambourne House interiors and the Victor Mansion and JustCreate3D study references informed the panel heights, dark wood, oxblood upholstery and brass accents. No reference artwork was imported. Keep the warm pools readable against a cool outside fill.
 
-From the root, run Blender 5 in background with `blender -b --factory-startup -P scripts/ward.py` and repeat with `scripts/moor.py`. Exports go to client/public/models/world. The Blender studio previews are in docs. WardLid rotates about local X on the rear seam. Keep the node name on re-export. The other four GLBs resolve through worldAssets.ts. The Vite configuration checks external glTF resources at startup and build time. Restart Vite after repairing any original buffers.
+From the root, run Blender 5 in background with `blender -b --factory-startup -P scripts/ward.py` and repeat with `scripts/moor.py`, then `scripts/estate_oak.py` last to replace the blockout tree. Exports go to client/public/models/world. The Blender studio previews are in docs. WardLid rotates about local X on the rear seam. Keep the node name on re-export. The other four GLBs resolve through worldAssets.ts. The Vite configuration checks external glTF resources at startup and build time. Restart Vite after repairing any original buffers.
 
 Parlour generation runs after existing puzzle and mesh selection. Facing 0/1/2/3 means +Z/+X/−Z/−X. A free ring surrounds each table and its opposing seats. Crate rooms skip the table. Spare reachable chests carry the wages puzzle. Otherwise a spare cabinet can take the register puzzle. Both use existing shared puzzle kinds and are excluded from required exit checks and paid hints. No new inventory slot or reward currency.
 
